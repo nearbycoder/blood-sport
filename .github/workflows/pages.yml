@@ -37,7 +37,7 @@ jobs:
       - name: Check, test and build the engine
         run: scripts/build.sh
       - name: Test the built engine
-        run: node --test tests/
+        run: node --test tests/*.test.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

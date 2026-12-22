@@ -57,7 +57,7 @@ To rebuild the engine you need [Blood 0.0.19](https://github.com/anomalyco/blood
 
 ```sh
 scripts/build.sh            # check, test and build web/wasm/bloodsport.wasm
-node --test tests/          # test the built engine
+node --test tests/*.test.mjs # test the built engine
 node scripts/spar.mjs 6     # six bot bouts
 ```
 
