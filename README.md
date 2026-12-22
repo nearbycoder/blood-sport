@@ -53,7 +53,7 @@ A tick takes about 2 ms on an Apple silicon laptop.
 
 There is no bundler and nothing to install from npm. To play locally, serve `web/` with any static server. The wasm is checked in.
 
-To rebuild the engine you need [Blood 0.0.19](https://github.com/anomalyco/blood#install) and `wasm-ld` (`brew install lld`, or `apt install lld`).
+To rebuild the engine you need [Blood 0.0.19](https://github.com/anomalyco/blood#install) and `wasm-ld` (`brew install lld`). On Linux, install Clang 19 or newer with it: `apt install clang-20 lld-20`.
 
 ```sh
 scripts/build.sh            # check, test and build web/wasm/bloodsport.wasm

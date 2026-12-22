@@ -21,8 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install wasm-ld
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lld
+      # The runner's own Clang 18 cannot read the IR Blood writes for wasm32.
+      - name: Install Clang and wasm-ld
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang-20 lld-20
       - name: Cache Blood
         uses: actions/cache@v4
         with:
