@@ -5,6 +5,8 @@
   --bone: #efe4cb; --paper: #e8dabb; --ink: #1c1013; --red: #b5121c; --deep: #74090f; --blue: #1f3f78; --gold: #e5a71b; --hall: #120a0d;
   --poster: "League Gothic", "Arial Narrow", Impact, sans-serif;
   --text: "Zilla Slab", Rockwell, Georgia, serif;
+  /* One period of a wave, liquid below it. Used as a mask, so it takes any colour. */
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 400' preserveAspectRatio='none'%3E%3Cpath d='M0 12Q30 -4 60 12T120 12V400H0z'/%3E%3C/svg%3E");
 }
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
@@ -13,12 +15,20 @@ h1, h2, h3 { font: 400 1em/0.92 var(--poster); text-transform: uppercase; text-w
 button, a { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; text-align: inherit; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+/* Every button is a small vessel: hover and it fills. */
 .btn {
-  display: inline-block; padding: 0.34em 0.75em 0.26em; background: var(--red); color: var(--bone); text-decoration: none; text-align: center;
-  font: 400 30px/1 var(--poster); text-transform: uppercase; letter-spacing: 0.02em; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s, background 0.12s;
+  position: relative; isolation: isolate; overflow: hidden; display: inline-block; padding: 0.34em 0.8em 0.26em; background: var(--red); color: var(--bone); text-decoration: none; text-align: center;
+  font: 400 30px/1 var(--poster); text-transform: uppercase; letter-spacing: 0.02em; border: 3px solid var(--ink); border-radius: 0.5em; box-shadow: 0 4px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s, color 0.2s;
 }
-.btn:hover { background: #d3182399; background: #d01824; }
+.btn::before { content: ""; position: absolute; z-index: -1; inset: -2px -120px -2px 0; background: var(--fill, var(--deep)); mask: var(--wave) 0 0/120px 400px repeat-x; transform: translateY(105%); transition: transform 0.4s cubic-bezier(0.3, 0.9, 0.4, 1); }
+.btn:hover::before, .btn:focus-visible::before { transform: translateY(-8px); animation: roll 1.3s linear infinite; }
+@keyframes roll { to { margin-left: -120px; } }
 .btn:active { transform: translateY(4px); box-shadow: 0 0 0 var(--ink); }
-.btn.plain { background: var(--bone); color: var(--ink); }
-.btn.plain:hover { background: #fff7e2; }
+.btn.plain { background: var(--bone); color: var(--ink); --fill: var(--red); } .btn.plain:hover, .btn.plain:focus-visible { color: var(--bone); }
+.btn.gold { background: var(--gold); color: var(--ink); --fill: #f8d05a; }
+.btn.big { font-size: clamp(30px, 6.4vh, 56px); }
 .btn[disabled] { opacity: 0.45; pointer-events: none; }
+.vial { display: block; overflow: visible; }
+.vial .liq { transform: translateY(calc((1 - var(--level)) * 104px - 2px)); transition: transform 0.7s cubic-bezier(0.3, 1.35, 0.5, 1); }
+@keyframes wave { to { transform: translateX(-100px); } }
+@media (prefers-reduced-motion: reduce) { .btn::before, .vial .wave { animation: none !important; } }

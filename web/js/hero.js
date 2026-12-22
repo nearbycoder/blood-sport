@@ -1,9 +1,10 @@
 // The title is a pair of tanks: ten letters cut out of the page, with the game's own engine behind them.
 import { loadEngine, PHASE } from './engine.js'
 import { Renderer } from './renderer.js'
-import { UPGRADES, icon } from './data.js'
+import { UPGRADES } from './data.js'
+import { EMBLEMS, KINDS, vial } from './emblems.js'
 
-document.getElementById('moves').innerHTML = UPGRADES.map((u, i) => `<li>${icon(i)}${u.name}</li>`).join('')
+document.getElementById('moves').innerHTML = UPGRADES.map((u, i) => { const k = KINDS[u.kind]; return `<li style="--ground:${k.ground};--dots:${k.dots};--type:${k.type}">${vial(EMBLEMS[i], 0.36 + (i * 7 % 5) * 0.12, k)}<b>${u.name}</b></li>` }).join('')
 
 const hero = document.getElementById('hero'), tank = document.getElementById('tank'), plate = document.getElementById('plate')
 const LINES = [['BLOOD', 338], ['SPORT', 694]]

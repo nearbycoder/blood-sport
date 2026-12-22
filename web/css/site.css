@@ -24,8 +24,11 @@ h2 { font-size: clamp(56px, 9.2vw, 150px); }
 .reel { display: grid; grid-template-columns: 1.35fr 1fr; gap: 22px; margin-top: 4vw; } .reel figure:nth-child(3) { order: 1; } .reel figure:nth-child(4) { order: 0; } .reel figure:nth-child(3) { margin-left: 0; }
 .reel figure { margin: 0; display: flex; flex-direction: column; } .reel img { width: 100%; height: clamp(230px, 32vw, 480px); object-fit: cover; border: 5px solid var(--ink); display: block; }
 .reel figcaption { padding-top: 10px; line-height: 1.35; max-width: 32em; } .reel b { display: block; font: 400 clamp(30px, 3vw, 46px)/1 var(--poster); text-transform: uppercase; }
-.moves { margin-top: 5vw; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 3vw; } .moves > p { font-size: clamp(20px, 1.8vw, 26px); line-height: 1.35; font-weight: 700; }
-.moves ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 22px; font: 400 clamp(27px, 2.9vw, 45px)/1.06 var(--poster); text-transform: uppercase; } .moves li { display: flex; align-items: center; gap: 0.24em; white-space: nowrap; } .moves svg { width: 0.72em; height: 0.72em; fill: none; stroke: var(--gold); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.moves { margin-top: 5vw; } .deal { display: block; width: 100%; height: auto; border: 5px solid var(--ink); margin-bottom: 3vw; } .moves > p { font-size: clamp(20px, 1.8vw, 26px); line-height: 1.35; font-weight: 700; max-width: 30em; }
+.moves ul { list-style: none; padding: 0; margin-top: 2vw; display: grid; grid-template-columns: repeat(8, 1fr); gap: 14px; }
+.moves li { background: radial-gradient(circle, var(--dots) 28%, transparent 31%) 0 0/12px 12px var(--ground); color: var(--type); border: 4px solid var(--ink); border-radius: 14px; padding: 12px 10px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; transition: transform 0.2s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.moves li:hover { transform: translateY(-6px) rotate(-2deg); --level: 1; } .moves li:hover .vial { --level: 1 !important; } .moves li:hover .wave { animation: wave 1.6s linear infinite; }
+.moves .vial { width: 82%; } .moves b { font: 400 clamp(20px, 1.75vw, 29px)/0.95 var(--poster); text-transform: uppercase; background: var(--ground); padding: 2px 6px 0; border-radius: 6px; margin-block: auto; }
 
 .mains { list-style: none; padding: 0; margin-top: 3vw; border-top: 5px solid var(--ink); } .mains li { display: grid; grid-template-columns: clamp(120px, 23vw, 340px) 1fr; gap: 4vw; align-items: center; border-bottom: 5px solid var(--ink); padding: 8px 0; } .mains li:nth-child(2) { grid-template-columns: 1fr clamp(120px, 23vw, 340px); } .mains li:nth-child(2) img { order: 1; } .mains li:nth-child(2) div { text-align: right; } .mains li:nth-child(2) p { margin-left: auto; }
 .mains img { width: 100%; height: auto; display: block; } .mains h3 { font-size: clamp(54px, 10.5vw, 172px); line-height: 0.86; color: var(--red); } .mains span { font-weight: 700; } .mains p { font-size: clamp(18px, 1.7vw, 25px); max-width: 26em; line-height: 1.35; margin-top: 0.4em; }
@@ -41,7 +44,8 @@ footer { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wr
   body { font-size: 18px; }
   .hero { height: auto; min-height: 0; padding-top: calc(100vw * 0.99); } .hero canvas { height: calc(100vw * 0.99); }
   .pitch { position: static; width: auto; padding: 10px 20px 34px; } .pitch .go { font-size: 84px; text-align: center; }
-  .film, .moves, .works { grid-template-columns: minmax(0, 1fr); gap: 26px; } .film { padding-inline: 0; } .film p { padding-inline: 20px; }
+  .moves ul { grid-template-columns: repeat(3, 1fr); gap: 9px; } .moves li { padding: 8px 5px; border-width: 3px; }
+  .film, .works { grid-template-columns: minmax(0, 1fr); gap: 26px; } .film { padding-inline: 0; } .film p { padding-inline: 20px; }
   .reel { grid-template-columns: 1fr; } .reel img { height: 62vw; }
   .mains li, .mains li:nth-child(2) { gap: 14px; grid-template-columns: 36vw 1fr; } .mains li:nth-child(2) { grid-template-columns: 1fr 36vw; }
   .under { grid-template-columns: 1fr 1fr; gap: 22px 18px; } .under li:last-child { grid-column: span 2; } .under li:last-child img { width: 50%; }

@@ -43,7 +43,10 @@ A tick takes about 2 ms on an Apple silicon laptop.
 | `engine/` | The solver and the whole game, in Blood |
 | `web/js/engine.js` | Thin wrapper over the wasm exports |
 | `web/js/renderer.js`, `shaders.js` | WebGL 2 |
-| `web/js/game.js` | Loop, menus, scoreboard |
+| `web/js/game.js`, `screens.js` | The loop and the menus around it |
+| `web/js/tanks.js`, `emblems.js` | Vessels on the menus, filled with the game's own liquid |
+| `web/js/gauges.js` | The scoreboard: heart, pressure bottle, flasks |
+| `web/js/flood.js`, `boot.js` | Blood that covers the screen, and the loader that fills with it |
 | `web/js/audio.js` | Every sound and the music, synthesised |
 | `web/js/hero.js` | The liquid title on the front page |
 | `tests/` | Whole-engine tests against the shipped wasm |

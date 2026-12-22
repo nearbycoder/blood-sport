@@ -57,9 +57,10 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   }
 
-  resize() {
+  // Match the canvas on the page, or take a size in pixels when it is not on one.
+  resize(pw, ph) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.quality
-    const box = this.canvas.getBoundingClientRect()
+    const box = pw ? { width: pw / dpr, height: ph / dpr } : this.canvas.getBoundingClientRect()
     let w = Math.max(2, Math.round(box.width * dpr)), h = Math.max(2, Math.round(box.height * dpr))
     const over = Math.max(w / 2560, h / 1600, 1)
     w = Math.round(w / over); h = Math.round(h / over)
