@@ -1,0 +1,110 @@
+/// The wasm boundary. The host allocates one `World`, one `Fluid` and a few `f32` scratch rows
+/// with `blood_alloc`, then lends them to every call. No globals, no imports, no `unsafe`.
+namespace sport
+
+@export("bs_world_bytes")
+pub fn root() -> u32 { std.mem.size_of<World>().to_u32() }
+
+@export("bs_fluid_bytes")
+pub fn fluid_bytes() -> u32 { std.mem.size_of<Fluid>().to_u32() }
+
+/// Byte offset of one of `Fluid`'s fields: 0 velocity u, 1 velocity v, 2 open, 3 dye.
+@export("bs_fluid_at")
+pub fn fluid_at(field: u32) -> u32 {
+    let plane: u32 = 57600 * 4
+    match field {
+        0 => 0
+        1 => plane
+        2 => plane * 8
+        _ => plane * 11
+    }
+}
+
+/// Start over. `phase` is 1 for a bout, 6 for the gym, 0 for an empty ring.
+@export("bs_open")
+pub fn bs_open(mut w: World, mut f: Fluid, seed: u32, fighter: u32, phase: u32) { w.open(mut f, seed, fighter, phase) }
+
+/// Set a permanent gym level before `bs_open`.
+@export("bs_train")
+pub fn bs_train(mut w: World, slot: u32, level: u32) {
+    if slot < 8 { w.gym[slot.to_u64()] = level }
+}
+
+/// Advance one tick. `keys`: 1 fire, 2 dash, 4 blow, 8 rush.
+@export("bs_tick")
+pub fn bs_tick(mut w: World, mut f: Fluid, mx: f32, my: f32, ax: f32, ay: f32, keys: u32, dt: f32) {
+    let pad = Pad { mx, my, ax, ay, fire: keys & 1 != 0, dash: keys & 2 != 0, blow: keys & 4 != 0, rush: keys & 8 != 0 }
+    w.tick(mut f, pad, dt)
+}
+
+@export("bs_pick")
+pub fn bs_pick(mut w: World, mut f: Fluid, slot: u32) { w.pick(mut f, slot) }
+
+@export("bs_bot")
+pub fn bs_bot(mut w: World, on: u32) { w.bot = on }
+
+@export("bs_draw")
+pub fn bs_draw(w: World, lag: f32, mut out: [f32]) -> u32 { w.draw(lag, mut out) }
+
+@export("bs_drops")
+pub fn bs_drops(w: World, lag: f32, mut out: [f32]) -> u32 { w.drops(lag, mut out) }
+
+@export("bs_bolts")
+pub fn bs_bolts(w: World, mut out: [f32]) -> u32 { w.bolts(mut out) }
+
+@export("bs_board")
+pub fn bs_board(w: World, mut out: [f32]) { w.board(mut out) }
+
+@export("bs_events")
+pub fn bs_events(mut w: World, mut out: [f32]) -> u32 { w.drain_events(mut out) }
+
+// ---- The gym and the front page ------------------------------------------------------------------
+
+@export("bs_brush")
+pub fn bs_brush(mut w: World, brush: u32) { w.brush = brush }
+
+/// Set an upgrade's level by hand: in the gym, or for a bout the autopilot is fighting.
+@export("bs_grant")
+pub fn bs_grant(mut w: World, up: u32, level: u32) {
+    if (w.phase == PHASE_GYM || w.bot == 1) && up < 23 { w.lv[up.to_u64()] = level }
+}
+
+@export("bs_invite")
+pub fn bs_invite(mut w: World, kind: u32, x: f32, y: f32) {
+    if w.phase != PHASE_GYM || kind < 1 || kind > 12 { return }
+    if is_boss(kind) {
+        // One main event at a time, and its tail starts coiled where it stands.
+        if w.boss != 0 { return }
+        w.boss = kind
+        for k in 0..MAX_SEGS {
+            w.segs_x[k] = x
+            w.segs_y[k] = y
+        }
+    }
+    let _ = w.enter(kind, x, y, 0.4)
+}
+
+@export("bs_whirl")
+pub fn bs_whirl(mut w: World, x: f32, y: f32) { w.whirl(x, y, 170.0, 4.0, 1.6, 0) }
+
+/// Rebuild the solver's walls after the host paints into `open`.
+@export("bs_seal")
+pub fn bs_seal(mut f: Fluid) { f.seal() }
+
+@export("bs_clear")
+pub fn bs_clear(mut f: Fluid) { f.clear() }
+
+/// Just the liquid, for the front page: no fighter, no foes.
+@export("bs_flow")
+pub fn bs_flow(mut f: Fluid, dt: f32, gravity: f32, time: f32) { f.step(minf(dt, 0.034), 13, 8.0, gravity, time) }
+
+@export("bs_push")
+pub fn bs_push(mut f: Fluid, x: f32, y: f32, r: f32, vx: f32, vy: f32, grip: f32) { f.push(x, y, r, vx, vy, grip) }
+
+@export("bs_pour")
+pub fn bs_pour(mut f: Fluid, x: f32, y: f32, r: f32, blood: f32, acid: f32, frost: f32, fire: f32) {
+    f.pour(x, y, r, std.simd.f32x4.from_array([blood, acid, frost, fire]))
+}
+
+@export("bs_burst")
+pub fn bs_burst(mut f: Fluid, x: f32, y: f32, r: f32, amount: f32) { f.burst(x, y, r, amount) }

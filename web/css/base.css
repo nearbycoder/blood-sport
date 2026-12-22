@@ -1,0 +1,24 @@
+@font-face { font-family: "League Gothic"; src: url(../fonts/league-gothic.woff2) format("woff2"); font-stretch: 75% 100%; font-display: swap; }
+@font-face { font-family: "Zilla Slab"; font-weight: 500; src: url(../fonts/zilla-slab-500.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Zilla Slab"; font-weight: 700; src: url(../fonts/zilla-slab-700.woff2) format("woff2"); font-display: swap; }
+:root {
+  --bone: #efe4cb; --paper: #e8dabb; --ink: #1c1013; --red: #b5121c; --deep: #74090f; --blue: #1f3f78; --gold: #e5a71b; --hall: #120a0d;
+  --poster: "League Gothic", "Arial Narrow", Impact, sans-serif;
+  --text: "Zilla Slab", Rockwell, Georgia, serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--hall); color: var(--bone); font: 500 17px/1.5 var(--text); }
+h1, h2, h3 { font: 400 1em/0.92 var(--poster); text-transform: uppercase; text-wrap: balance; }
+button, a { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; text-align: inherit; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.btn {
+  display: inline-block; padding: 0.34em 0.75em 0.26em; background: var(--red); color: var(--bone); text-decoration: none; text-align: center;
+  font: 400 30px/1 var(--poster); text-transform: uppercase; letter-spacing: 0.02em; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s, background 0.12s;
+}
+.btn:hover { background: #d3182399; background: #d01824; }
+.btn:active { transform: translateY(4px); box-shadow: 0 0 0 var(--ink); }
+.btn.plain { background: var(--bone); color: var(--ink); }
+.btn.plain:hover { background: #fff7e2; }
+.btn[disabled] { opacity: 0.45; pointer-events: none; }

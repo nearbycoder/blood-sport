@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood Sport: a boxing match fought with liquid</title>
+<meta name="description" content="You are a heart with a hose. Fifteen rounds, three main events and a real fluid simulation, free in your browser.">
+<meta name="theme-color" content="#e8dabb">
+<meta property="og:title" content="Blood Sport">
+<meta property="og:description" content="A boxing match fought with liquid. Free in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nearbycoder.github.io/blood-sport/">
+<meta property="og:image" content="https://nearbycoder.github.io/blood-sport/img/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/league-gothic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="hero" id="hero">
+  <canvas id="tank" aria-hidden="true"></canvas>
+  <canvas id="plate" aria-hidden="true"></canvas>
+  <h1>Blood Sport</h1>
+  <div class="pitch">
+    <p class="lead">You are a heart with a hose. Your opponents are blood clots, and there are a lot of them.</p>
+    <a class="btn go" href="play/">Play</a>
+    <p class="fine">Free, in this tab. Keyboard, gamepad or phone.</p>
+    <div class="taps" role="group" aria-label="What to pour into the title">
+      <span>Stir the title. Pour in:</span>
+      <button data-pour="0" aria-pressed="true">Blood</button><button data-pour="3" aria-pressed="false">Fire</button><button data-pour="2" aria-pressed="false">Frost</button><button data-pour="1" aria-pressed="false">Acid</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="film">
+    <video src="img/fight.mp4" poster="img/fight.jpg" autoplay muted loop playsinline width="1280" height="720" aria-label="A round in progress: a gold heart sprays liquid across a boxing ring full of clots"></video>
+    <p>Everything wet is simulated. The stream has weight, so it shoves people into the ropes. The puddles stay, so you can stand in them and drink your pressure back. The canvas never comes clean.</p>
+  </section>
+
+  <section class="corner">
+    <h2>Win a round, learn a trick</h2>
+    <div class="reel">
+      <figure><img src="img/fire.jpg" alt="A stream of burning liquid crossing the ring" loading="lazy" width="960" height="640"><figcaption><b>Boiling Point</b> Your blood catches fire. So does whoever is standing in it.</figcaption></figure>
+      <figure><img src="img/frost.jpg" alt="Clots frozen solid in a pale blue spray" loading="lazy" width="960" height="640"><figcaption><b>Cold Blood</b> Freeze them solid, then knock the pieces around.</figcaption></figure>
+      <figure><img src="img/volt.jpg" alt="Lightning jumping between foes in a pool of blood" loading="lazy" width="960" height="640"><figcaption><b>Live Wire</b> Lightning runs through anyone with wet feet.</figcaption></figure>
+      <figure><img src="img/acid.jpg" alt="A green whirlpool pulling foes in" loading="lazy" width="960" height="640"><figcaption><b>Bad Blood and Undertow</b> An acid pool, then a whirlpool in the acid pool.</figcaption></figure>
+    </div>
+    <div class="moves"><p>There are 23 of them and they stack. Take one after every round, two after a main event.</p><ul id="moves"></ul></div>
+  </section>
+
+  <section class="bill">
+    <h2>Tonight’s card</h2>
+    <ol class="mains">
+      <li><img src="img/coagulant.webp" alt="" width="560" height="560"><div><span>Round 5</span><h3>The Coagulant</h3><p>41–0. Throws rings of clots, then charges. Step aside and let the ropes have him.</p></div></li>
+      <li><img src="img/queen.webp" alt="" width="560" height="560"><div><span>Round 10</span><h3>The Leech Queen</h3><p>67–0. Inhales the whole ring to heal, and you are in the ring. Swim.</p></div></li>
+      <li><img src="img/champ.webp" alt="" width="560" height="560"><div><span>Round 15</span><h3>The Champ</h3><p>99–0. Has a hose too. Cross the streams and the harder one wins.</p></div></li>
+    </ol>
+    <ul class="under">
+      <li><img src="img/clot.webp" alt="" width="560" height="560"><b>Clot</b> Walks you down.</li>
+      <li><img src="img/leech.webp" alt="" width="560" height="560"><b>Leech</b> Drinks your puddles and swells.</li>
+      <li><img src="img/spitter.webp" alt="" width="560" height="560"><b>Spitter</b> Wash its shots back at it.</li>
+      <li><img src="img/blister.webp" alt="" width="560" height="560"><b>Blister</b> Full of acid. Burst it near friends.</li>
+      <li><img src="img/scab.webp" alt="" width="560" height="560"><b>Scab</b> Crusted over. Melt it or slam it.</li>
+      <li><img src="img/splitter.webp" alt="" width="560" height="560"><b>Splitter</b> One goes down, three get up.</li>
+      <li><img src="img/razor.webp" alt="" width="560" height="560"><b>Razor</b> Has no plan. Give it one.</li>
+    </ul>
+  </section>
+
+  <section class="works">
+    <div>
+      <h2>Made with Blood</h2>
+      <p>The engine is written in <a href="https://github.com/anomalyco/blood">Blood</a>, a programming language that happened to have the right name. It compiles to one small WebAssembly file that imports nothing. WebGL 2 does the drawing.</p>
+      <p>Each tick solves the flow on a 320 by 180 grid and carries four liquids across it at twice that resolution, four cells at a time.</p>
+      <dl><div><dt>99 KB</dt><dd>of WebAssembly for the entire engine</dd></div><div><dt>2 ms</dt><dd>to simulate a tick on an Apple laptop</dd></div><div><dt>60</dt><dd>ticks a second</dd></div><div><dt>0</dt><dd>libraries, imports or unsafe blocks</dd></div></dl>
+      <p><a class="btn plain" href="https://github.com/nearbycoder/blood-sport">Read the source</a></p>
+    </div>
+    <pre tabindex="0"><code>// engine/fluid.blood, lightly trimmed
+
+/// One Jacobi sweep of the pressure equation,
+/// four cells at a time.
+@overflow(wrap)
+pub fn relax(p: [f32], div: [f32], inv: [f32], mut out: [f32])
+    requires p.len() == GN &amp;&amp; out.len() == GN
+{
+    for y in 1..(GH - 1) {
+        let row = y * GW
+        let x: u64 = 0
+        while x &lt; GW {
+            let i = row + x
+            let l = f32x4.load_slice(p, i - 1)
+            let r = f32x4.load_slice(p, i + 1)
+            let t = f32x4.load_slice(p, i - GW)
+            let b = f32x4.load_slice(p, i + GW)
+            let d = f32x4.load_slice(div, i)
+            let n = f32x4.load_slice(inv, i)
+            f32x4.store_slice((l + r + t + b - d) * n, mut out, i)
+            x += 4
+        }
+    }
+}</code></pre>
+  </section>
+
+  <section class="bell">
+    <h2>Fifteen rounds.<br>No towels.</h2>
+    <a class="btn go" href="play/">Play Blood Sport</a>
+    <p>Just want to make a mess? <a href="play/#gym">The open gym</a> has every liquid, every move and nobody hitting back.</p>
+  </section>
+</main>
+<footer><span>Blood Sport is open source under the MIT licence.</span><a href="https://github.com/nearbycoder/blood-sport">GitHub</a></footer>
+<script type="module" src="js/hero.js"></script>
+</body>
+</html>

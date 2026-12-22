@@ -1,0 +1,194 @@
+/// What the host needs to draw a frame: flat `f32` rows, filled in back-to-front order.
+namespace sport
+
+/// Floats in one sprite row: x y size turn | kind hp anim flash | burn chill frozen seed | vx vy a b.
+pub const ROW: u64 = 16
+/// Floats in one droplet row: x y z size kind life vx vy.
+pub const DROP: u64 = 8
+
+pub const DRAW_YOU: f32 = 20.0
+pub const DRAW_PARTNER: f32 = 21.0
+pub const DRAW_TAIL: f32 = 22.0
+pub const DRAW_SHOT: f32 = 30.0
+pub const DRAW_TURNED: f32 = 31.0
+pub const DRAW_TOOTH: f32 = 40.0
+pub const DRAW_POST: f32 = 50.0
+pub const DRAW_ENTRY: f32 = 60.0
+pub const DRAW_WHIRL: f32 = 61.0
+pub const DRAW_SPOUT: f32 = 62.0
+pub const DRAW_DRAIN: f32 = 63.0
+pub const DRAW_CHARGE: f32 = 64.0
+
+fn row(mut out: [f32], mut n: u32, v: [f32; 16]) {
+    let at = n.to_u64() * ROW
+    if at + ROW > out.len() { return }
+    for i in 0..ROW { out[at + i] = v[i] }
+    n += 1
+}
+
+/// Fill `out` with sprite rows. `lag` is how far, in seconds, the picture trails the last tick.
+pub fn World.draw(w: World, lag: f32, mut out: [f32]) -> u32 {
+    let n: u32 = 0
+    if w.drain > 0.0 {
+        row(mut out, mut n, [640.0, 360.0, 34.0, 0.0, DRAW_DRAIN, 0.0, w.time, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    }
+    for i in 0..MAX_WHIRLS {
+        let q = w.whirls[i]
+        if q.life > 0.0 {
+            row(mut out, mut n, [q.x, q.y, q.r, w.time * 5.0, DRAW_WHIRL, q.life / q.full, 0.0, 0.0, 0.0, 0.0, 0.0, q.side.to_f32(), 0.0, 0.0, 0.0, 0.0])
+        }
+    }
+    for i in 0..MAX_SPOUTS {
+        let q = w.spouts[i]
+        if q.live == 1 {
+            row(mut out, mut n, [q.x, q.y, q.r, 0.0, DRAW_SPOUT, 0.0, q.t, 0.0, 0.0, 0.0, 0.0, q.side.to_f32(), 0.0, 0.0, 0.0, 0.0])
+        }
+    }
+    for i in 0..MAX_TEETH {
+        let t = w.teeth_at[i]
+        if t.worth > 0 {
+            row(mut out, mut n, [t.x - t.vx * lag, t.y - t.vy * lag, 10.0, t.rot, DRAW_TOOTH, 0.0, t.life, 0.0, 0.0, 0.0, 0.0, 0.0, t.vx, t.vy, 0.0, 0.0])
+        }
+    }
+    for i in 0..MAX_FOES {
+        let e = w.foes[i]
+        if e.kind == 0 { continue }
+        let kind = e.kind.to_f32()
+        if e.state == 0 {
+            row(mut out, mut n, [e.x, e.y, e.r, 0.0, DRAW_ENTRY, kind, e.t, 0.0, 0.0, 0.0, 0.0, e.seed, 0.0, 0.0, 0.0, 0.0])
+            continue
+        }
+        let x = e.x - e.vx * lag
+        let y = e.y - e.vy * lag
+        if e.kind == BOSS_COAGULANT && e.state == 2 {
+            row(mut out, mut n, [x, y, e.r, e.ay.atan2(e.ax), DRAW_CHARGE, 0.0, e.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        }
+        if e.kind == BOSS_CHAMP && e.state == 2 && e.t > 0.0 {
+            row(mut out, mut n, [x, y, e.r, e.face, DRAW_CHARGE, 0.0, e.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        }
+        if e.kind == BOSS_QUEEN {
+            for b in 0..MAX_SEGS {
+                let k = MAX_SEGS - 1 - b
+                row(mut out, mut n, [w.segs_x[k], w.segs_y[k], 30.0 - k.to_f32() * 1.7, 0.0, DRAW_TAIL, 1.0, k.to_f32(), e.flash, 0.0, e.chill, e.frozen, 0.0, 0.0, 0.0, 0.0, 0.0])
+            }
+        }
+        row(mut out, mut n, [
+            x, y, e.r, e.face, kind, e.hp / e.full, e.t2, e.flash,
+            e.burn, e.chill, e.frozen, e.seed, e.vx, e.vy, e.armor, if e.stun > 0.0 { 1.0 } else { e.belly }
+        ])
+    }
+    if w.phase != PHASE_IDLE && w.phase != PHASE_DOWN {
+        let count = w.lv[UP_PARTNERS]
+        for k in 0..count {
+            let a = (w.time - lag) * 2.1 + k.to_f32() * std.f32.TAU / count.to_f32()
+            row(mut out, mut n, [w.x - w.vx * lag + a.cos() * 66.0, w.y - w.vy * lag + a.sin() * 66.0, 11.0, a, DRAW_PARTNER, 1.0, w.time, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        }
+        row(mut out, mut n, [
+            w.x - w.vx * lag, w.y - w.vy * lag, 24.0, w.aim, DRAW_YOU, w.hp / w.max_hp(), w.beat, w.squish,
+            if w.rush_t > 0.0 { 1.0 } else { 0.0 }, w.guard, w.shield.to_f32(), w.fighter.to_f32(), w.vx, w.vy, w.firing, w.tank / w.max_tank()
+        ])
+    }
+    for i in 0..MAX_SHOTS {
+        let s = w.shots[i]
+        if s.live == 1 {
+            row(mut out, mut n, [s.x - s.vx * lag, s.y - s.vy * lag, s.r, s.vy.atan2(s.vx), if s.turned == 1 { DRAW_TURNED } else { DRAW_SHOT }, 1.0, w.time, 0.0, 0.0, 0.0, 0.0, 0.0, s.vx, s.vy, 0.0, 0.0])
+        }
+    }
+    for i in 0..w.n_posts.to_u64() {
+        let p = w.posts[i]
+        row(mut out, mut n, [p.x, p.y, p.r, 0.0, DRAW_POST, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, i.to_f32(), 0.0, 0.0, 0.0, 0.0])
+    }
+    n
+}
+
+/// Fill `out` with airborne specks and the heads of the jets. The renderer melts the wet ones
+/// into the liquid surface.
+pub fn World.drops(w: World, lag: f32, mut out: [f32]) -> u32 {
+    let n: u64 = 0
+    let room = out.len() / DROP
+    for i in 0..MAX_SLUGS {
+        let s = w.slugs[i]
+        if s.live == 1 && n < room {
+            let at = n * DROP
+            out[at] = s.x - s.vx * lag
+            out[at + 1] = s.y - s.vy * lag
+            out[at + 2] = 0.0
+            out[at + 3] = s.r * 0.8
+            out[at + 4] = 10.0 + s.side.to_f32()
+            out[at + 5] = s.life / s.full
+            out[at + 6] = s.vx
+            out[at + 7] = s.vy
+            n += 1
+        }
+    }
+    for i in 0..MAX_MOTES {
+        let m = w.motes[i]
+        if m.life > 0.0 && n < room {
+            let at = n * DROP
+            out[at] = m.x - m.vx * lag
+            out[at + 1] = m.y - m.vy * lag
+            out[at + 2] = maxf(m.z - m.vz * lag, 0.0)
+            out[at + 3] = m.size
+            out[at + 4] = m.kind.to_f32()
+            out[at + 5] = m.life / m.full
+            out[at + 6] = m.vx
+            out[at + 7] = m.vy
+            n += 1
+        }
+    }
+    n.to_u32()
+}
+
+/// Lightning, five floats an arc: x0 y0 x1 y1 life.
+pub fn World.bolts(w: World, mut out: [f32]) -> u32 {
+    let n: u64 = 0
+    for i in 0..MAX_ARCS {
+        let a = w.arcs[i]
+        if a.life > 0.0 && (n + 1) * 5 <= out.len() {
+            out[n * 5] = a.x0
+            out[n * 5 + 1] = a.y0
+            out[n * 5 + 2] = a.x1
+            out[n * 5 + 3] = a.y1
+            out[n * 5 + 4] = a.life
+            n += 1
+        }
+    }
+    n.to_u32()
+}
+
+/// The scoreboard. `web/js/engine.js` names these slots.
+pub fn World.board(w: World, mut out: [f32]) {
+    if out.len() < 64 { return }
+    let boss_hp: f32 = 0.0
+    for i in 0..MAX_FOES {
+        if w.foes[i].kind == w.boss && w.boss != 0 { boss_hp = w.foes[i].hp / w.foes[i].full }
+    }
+    let v: [f32; 32] = [
+        w.phase.to_f32(), w.hp, w.max_hp(), w.tank, w.max_tank(), w.rush, w.rush_t, w.dash_cd,
+        w.blow_cd, w.round.to_f32(), w.title.to_f32(), w.score, w.combo.to_f32(), w.combo_t, w.cheer(), w.best_combo.to_f32(),
+        w.kills.to_f32(), w.teeth.to_f32(), w.boss.to_f32(), boss_hp, w.standing().to_f32() + w.purse, w.picks.to_f32(), w.rerolls.to_f32(), w.offer0.to_f32(),
+        w.offer1.to_f32(), w.offer2.to_f32(), w.x, w.y, w.clock, w.time, w.dry, w.shield.to_f32()
+    ]
+    for i in 0..32 { out[i] = v[i] }
+    for i in 0..UP_COUNT { out[32 + i] = w.lv[i].to_f32() }
+    out[60] = w.dealt
+    out[61] = w.poured
+    out[62] = w.slow
+}
+
+/// Hand over what happened since last time, five floats each: kind x y a b.
+pub fn World.drain_events(mut w: World, mut out: [f32]) -> u32 {
+    let n = w.n_events
+    for i in 0..n.to_u64() {
+        let e = w.events[i]
+        if (i + 1) * 5 <= out.len() {
+            out[i * 5] = e.kind.to_f32()
+            out[i * 5 + 1] = e.x
+            out[i * 5 + 2] = e.y
+            out[i * 5 + 3] = e.a
+            out[i * 5 + 4] = e.b
+        }
+    }
+    w.n_events = 0
+    n
+}

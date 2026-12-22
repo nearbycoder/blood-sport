@@ -1,0 +1,304 @@
+/// Everything in the air or on the canvas that is not a fighter: jets, shots, specks, teeth,
+/// whirlpools, geysers and the lightning.
+namespace sport
+
+/// Two streams meet. The weaker drop is gone; the stronger carries on with what it has left.
+pub fn clash(mut a: Slug, mut b: Slug) {
+    let pa = a.harm * (0.4 + 0.6 * a.life / a.full)
+    let pb = b.harm * (0.4 + 0.6 * b.life / b.full)
+    if pa >= pb {
+        b.live = 0
+        let left = 1.0 - pb / (pa + 0.001)
+        a.harm = a.harm * left
+        a.life = a.life * (0.5 + 0.5 * left)
+        if left < 0.12 { a.live = 0 }
+    } else {
+        a.live = 0
+        let left = 1.0 - pa / (pb + 0.001)
+        b.harm = b.harm * left
+        b.life = b.life * (0.5 + 0.5 * left)
+        if left < 0.12 { b.live = 0 }
+    }
+}
+
+pub fn World.slugs_step(mut w: World, mut f: Fluid, dt: f32) {
+    let flow = 1.0 - (-dt * 2.6).exp()
+    for i in 0..MAX_SLUGS {
+        if w.slugs[i].live == 0 { continue }
+        let s = w.slugs[i]
+        s.life -= dt
+        if s.life <= 0.0 {
+            w.slugs[i].live = 0
+            continue
+        }
+        let left = s.life / s.full
+        let here = f.feel(s.x, s.y)
+        s.vx += (here.u - s.vx) * flow
+        s.vy += (here.v - s.vy) * flow
+        let ox = s.x
+        let oy = s.y
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        if s.x < RING + 2.0 || s.x > RIGHT - 2.0 || s.y < RING + 2.0 || s.y > BOTTOM - 2.0 || f.blocked(s.x, s.y) {
+            // Splash against the ropes or a post.
+            f.burst(ox, oy, 22.0, 520.0 * left)
+            f.pour(ox, oy, s.r * 1.4, std.simd.f32x4.from_array([0.3, s.acid * 0.3, s.frost * 0.3, s.fire * 0.3]))
+            let c = w.roll()
+            if c < 0.4 { w.spray(0, ox, oy, 1, 220.0, 4.0) }
+            w.slugs[i].live = 0
+            continue
+        }
+        f.push(s.x, s.y, s.r * 1.5, s.vx, s.vy, 0.34 * left + 0.06)
+        let k = 0.17 + 0.13 * left
+        // A foe's stream is thin and mostly acid, so the two never look alike.
+        let red: f32 = if s.side == 0 { 1.0 } else { 0.25 }
+        f.pour(s.x, s.y, s.r, std.simd.f32x4.from_array([k * red, s.acid * k * 1.6, s.frost * k * 1.6, s.fire * k * 1.8]))
+
+        if s.side == 0 {
+            for j in 0..MAX_FOES {
+                if w.foes[j].kind == 0 || w.foes[j].state == 0 { continue }
+                let dx = w.foes[j].x - s.x
+                let dy = w.foes[j].y - s.y
+                let reach = w.foes[j].r + s.r * 0.5
+                if dx * dx + dy * dy < reach * reach {
+                    let kind = w.foes[j].kind
+                    let crust = w.foes[j].armor > 0.0
+                    let shove = (0.020 + w.level(UP_HAYMAKER) * 0.002) * (if crust { 1.3 } else { 1.0 }) / heft(kind)
+                    w.foes[j].vx += s.vx * shove
+                    w.foes[j].vy += s.vy * shove
+                    if s.fire > 0.0 { w.foes[j].burn = maxf(w.foes[j].burn, 0.9 + s.fire) }
+                    if s.frost > 0.0 && w.foes[j].frozen <= 0.0 && !is_boss(kind) { w.foes[j].chill += s.frost * 0.05 / heft(kind) }
+                    if s.acid > 0.0 && crust { w.foes[j].armor = maxf(w.foes[j].armor - s.acid * 0.03, 0.0) }
+                    w.wound(mut f, j, s.harm * (0.55 + 0.45 * left), false)
+                    let c = w.roll()
+                    if c < 0.3 {
+                        let vx = -s.vx * 0.25 + w.between(-150.0, 150.0)
+                        let vy = -s.vy * 0.25 + w.between(-150.0, 150.0)
+                        w.mote(0, s.x, s.y, vx, vy, 160.0, 0.7, 4.0)
+                    }
+                    f.burst(s.x, s.y, 18.0, 260.0)
+                    s.live = 0
+                    break
+                }
+            }
+        } else {
+            // Fast drops close head on, so meet a little early.
+            for j in 0..MAX_SLUGS {
+                if w.slugs[j].live == 0 || w.slugs[j].side != 0 { continue }
+                let dx = w.slugs[j].x - s.x
+                let dy = w.slugs[j].y - s.y
+                let reach = (w.slugs[j].r + s.r) * 0.9
+                if dx * dx + dy * dy < reach * reach {
+                    let other = w.slugs[j]
+                    clash(mut other, mut s)
+                    w.slugs[j] = other
+                    let mx = s.x + dx * 0.5
+                    let my = s.y + dy * 0.5
+                    f.burst(mx, my, 24.0, 700.0)
+                    w.spray(0, mx, my, 1, 340.0, 4.0)
+                    if s.live == 0 { break }
+                }
+            }
+        }
+        if s.side == 1 && s.live == 1 && w.phase == PHASE_FIGHT {
+            let dx = w.x - s.x
+            let dy = w.y - s.y
+            if dx * dx + dy * dy < 25.0 * 25.0 && w.guard <= 0.0 {
+                s.live = 0
+                w.vx += s.vx * 0.05
+                w.vy += s.vy * 0.05
+                w.squish = maxf(w.squish, 0.4)
+                w.hp -= s.harm * 0.5
+                if w.hp <= 0.0 { w.take_hit(mut f, 1.0, s.vx, s.vy) }
+            }
+        }
+        w.slugs[i] = s
+    }
+}
+
+pub fn World.shots_step(mut w: World, mut f: Fluid, dt: f32) {
+    for i in 0..MAX_SHOTS {
+        if w.shots[i].live == 0 { continue }
+        let s = w.shots[i]
+        s.life -= dt
+        let here = f.feel_disc(s.x, s.y, s.r)
+        let wet = minf(here.blood + here.acid + here.frost, 1.0)
+        let fast = ramp(180.0, 480.0, hypot(here.u, here.v))
+        let grab = 1.0 - (-dt * (0.2 + 9.0 * wet * fast)).exp()
+        let bvx = s.vx
+        let bvy = s.vy
+        s.vx += (here.u - s.vx) * grab
+        s.vy += (here.v - s.vy) * grab
+        if s.turned == 0 && fast * wet > 0.3 && s.vx * bvx + s.vy * bvy < 0.0 {
+            s.turned = 1
+            s.life = 3.0
+            w.tell(EV_PARRY, s.x, s.y, 0.0, 0.0)
+        }
+        let v = hypot(s.vx, s.vy)
+        if s.turned == 1 && v < 320.0 && v > 1.0 {
+            s.vx = s.vx / v * 320.0
+            s.vy = s.vy / v * 320.0
+        }
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        let gone = s.life <= 0.0 || s.x < RING || s.x > RIGHT || s.y < RING || s.y > BOTTOM || f.blocked(s.x, s.y)
+        if s.turned == 0 && !gone {
+            let dx = w.x - s.x
+            let dy = w.y - s.y
+            if hypot(dx, dy) < s.r + 13.0 && w.guard <= 0.0 && w.phase == PHASE_FIGHT {
+                w.take_hit(mut f, s.harm, s.vx, s.vy)
+                gone = true
+            }
+        } else if !gone {
+            let j = w.nearest(s.x, s.y, 90.0)
+            if j < MAX_FOES {
+                let dx = w.foes[j].x - s.x
+                let dy = w.foes[j].y - s.y
+                if hypot(dx, dy) < w.foes[j].r + s.r {
+                    w.wound(mut f, j, 24.0 + s.harm, true)
+                    if w.foes[j].kind != 0 {
+                        w.foes[j].vx += s.vx * 0.5 / heft(w.foes[j].kind)
+                        w.foes[j].vy += s.vy * 0.5 / heft(w.foes[j].kind)
+                    }
+                    gone = true
+                }
+            }
+        }
+        if gone {
+            s.live = 0
+            f.pour(s.x, s.y, 16.0, std.simd.f32x4.from_array([0.5, 0.0, 0.0, 0.0]))
+            w.spray(0, s.x, s.y, 4, 160.0, 4.0)
+        }
+        w.shots[i] = s
+    }
+}
+
+pub fn World.motes_step(mut w: World, mut f: Fluid, dt: f32) {
+    for i in 0..MAX_MOTES {
+        if w.motes[i].life <= 0.0 { continue }
+        let m = w.motes[i]
+        m.life -= dt
+        let slow = 1.0 - dt * 1.4
+        m.vx = m.vx * slow
+        m.vy = m.vy * slow
+        m.vz -= if m.kind == 3 || m.kind == 6 { -30.0 * dt } else { 560.0 * dt }
+        m.x += m.vx * dt
+        m.y += m.vy * dt
+        m.z += m.vz * dt
+        if m.z <= 0.0 {
+            m.z = 0.0
+            if m.kind <= 2 {
+                m.life = 0.0
+                let k: f32 = 0.55
+                let mix = [k, 0.0, 0.0, 0.0]
+                if m.kind == 1 { mix = [0.1, k, 0.0, 0.0] }
+                if m.kind == 2 { mix = [0.0, 0.0, k * 0.6, 0.0] }
+                f.pour(m.x, m.y, m.size * 1.5 + 2.0, std.simd.f32x4.from_array(mix))
+            } else {
+                m.vz = m.vz.abs() * 0.4
+                m.vx = m.vx * 0.7
+                m.vy = m.vy * 0.7
+            }
+        }
+        w.motes[i] = m
+    }
+}
+
+pub fn World.teeth_step(mut w: World, mut f: Fluid, dt: f32) {
+    let reach = 74.0 + w.level(UP_REACH) * 48.0 + w.gym[4].to_f32() * 10.0
+    let sweep = w.phase == PHASE_BELL || w.phase == PHASE_CORNER
+    for i in 0..MAX_TEETH {
+        if w.teeth_at[i].worth == 0 { continue }
+        let t = w.teeth_at[i]
+        t.life -= dt
+        let here = f.feel(t.x, t.y)
+        let k = 1.0 - (-dt * 3.0).exp()
+        t.vx += (here.u * 0.6 - t.vx) * k
+        t.vy += (here.v * 0.6 - t.vy) * k
+        let dx = w.x - t.x
+        let dy = w.y - t.y
+        let d = hypot(dx, dy) + 0.001
+        if d < reach || sweep {
+            let pull: f32 = if sweep { 1500.0 } else { 900.0 }
+            t.vx += dx / d * pull * dt * 3.0
+            t.vy += dy / d * pull * dt * 3.0
+        }
+        t.x = clampf(t.x + t.vx * dt, RING + 6.0, RIGHT - 6.0)
+        t.y = clampf(t.y + t.vy * dt, RING + 6.0, BOTTOM - 6.0)
+        t.rot += t.vx * dt * 0.03
+        if d < 26.0 {
+            w.teeth += t.worth
+            w.tell(EV_TOOTH, t.x, t.y, 0.0, 0.0)
+            t.worth = 0
+        }
+        if t.life <= 0.0 { t.worth = 0 }
+        w.teeth_at[i] = t
+    }
+}
+
+pub fn World.weather_step(mut w: World, mut f: Fluid, dt: f32) {
+    // Whirlpools drag everything in the wet around with them, and foes directly.
+    for i in 0..MAX_WHIRLS {
+        if w.whirls[i].life <= 0.0 { continue }
+        let q = w.whirls[i]
+        q.life -= dt
+        let ease = minf(minf(q.full - q.life, q.life) * 3.0, 1.0)
+        f.swirl(q.x, q.y, q.r * 1.3, -900.0 * q.pull * ease * dt * 2.0, 1700.0 * q.pull * ease * dt * 2.0)
+        if q.side == 0 {
+            f.pour(q.x, q.y, q.r * 0.6, std.simd.f32x4.from_array([0.6 * dt, w.mix_acid() * dt, w.mix_frost() * dt, w.mix_fire() * dt]))
+            for j in 0..MAX_FOES {
+                if w.foes[j].kind == 0 || w.foes[j].state == 0 { continue }
+                let dx = q.x - w.foes[j].x
+                let dy = q.y - w.foes[j].y
+                let d = hypot(dx, dy) + 1.0
+                if d < q.r * 1.3 {
+                    let g = 1150.0 * q.pull * ease * dt / heft(w.foes[j].kind)
+                    w.foes[j].vx += (dx * 0.8 - dy * 0.75) / d * g
+                    w.foes[j].vy += (dy * 0.8 + dx * 0.75) / d * g
+                    if d < q.r * 0.55 { w.wound(mut f, j, 16.0 * q.pull * dt, false) }
+                }
+            }
+        } else {
+            let dx = q.x - w.x
+            let dy = q.y - w.y
+            let d = hypot(dx, dy) + 1.0
+            if d < q.r {
+                w.vx += (dx - dy * 0.4) / d * 1500.0 * dt
+                w.vy += (dy + dx * 0.4) / d * 1500.0 * dt
+            }
+        }
+        w.whirls[i] = q
+    }
+
+    for i in 0..MAX_SPOUTS {
+        if w.spouts[i].live == 0 { continue }
+        let q = w.spouts[i]
+        q.t -= dt
+        if q.t <= 0.0 {
+            q.live = 0
+            let theirs = q.side == 1
+            let x = q.x
+            f.pour(x, q.y, q.r, std.simd.f32x4.from_array([1.3, if theirs { 0.9 } else { w.mix_acid() }, w.mix_frost(), if theirs { 0.0 } else { w.mix_fire() }]))
+            w.spray(if theirs { 1 } else { 0 }, x, q.y, 26, 420.0, 6.5)
+            w.tell(EV_SPOUT, x, q.y, q.r, 0.0)
+            if theirs {
+                f.burst(x, q.y, q.r * 0.6, 2200.0)
+                let dx = w.x - x
+                let dy = w.y - q.y
+                if hypot(dx, dy) < q.r + 10.0 { w.take_hit(mut f, q.harm, dx, dy) }
+            } else {
+                w.shock(mut f, x, q.y, q.r, q.harm, 420.0)
+            }
+        }
+        w.spouts[i] = q
+    }
+
+    for i in 0..MAX_ARCS { w.arcs[i].life = maxf(w.arcs[i].life - dt, 0.0) }
+
+    // The drain in the middle of the late rings.
+    if w.drain > 0.0 {
+        f.burst(640.0, 360.0, 34.0, -900.0)
+        f.swirl(640.0, 360.0, 230.0, -500.0 * dt, 900.0 * dt)
+        let _ = f.drink(640.0, 360.0, 34.0, 0.3)
+    }
+}

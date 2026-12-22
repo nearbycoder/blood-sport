@@ -1,0 +1,10 @@
+/// The Blood Sport engine: a real-time fluid solver and the whole game on top of it.
+/// Freestanding wasm32: no host imports, no capabilities, no `unsafe`.
+Package {
+    name: "bloodsport"
+    src: "."
+    entry: "sport.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bs_*"] }
+}

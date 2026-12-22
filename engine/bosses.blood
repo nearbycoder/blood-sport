@@ -1,0 +1,263 @@
+/// The main events: rounds 5, 10 and 15.
+namespace sport
+
+pub fn World.boss_brain(mut w: World, mut f: Fluid, i: u64, pace: f32, dt: f32) {
+    match w.foes[i].kind {
+        10 => w.coagulant(mut f, i, pace, dt)
+        11 => w.queen(mut f, i, pace, dt)
+        _ => w.champ(mut f, i, pace, dt)
+    }
+}
+
+/// A ring of `n` shots.
+pub fn World.ring(mut w: World, x: f32, y: f32, from: f32, n: u32, speed: f32, harm: f32) {
+    for k in 0..n {
+        let a = from + k.to_f32() * std.f32.TAU / n.to_f32()
+        w.shoot(x + a.cos() * 40.0, y + a.sin() * 40.0, a.cos() * speed, a.sin() * speed, 9.0, harm)
+    }
+    w.tell(EV_SPIT, x, y, 1.0, 0.0)
+}
+
+pub fn World.helpers(mut w: World, kind: u32, n: u32, x: f32, y: f32) {
+    for _k in 0..n {
+        let a = w.between(0.0, std.f32.TAU)
+        let s = w.enter(kind, clampf(x + a.cos() * 80.0, RING + 30.0, RIGHT - 30.0), clampf(y + a.sin() * 80.0, RING + 30.0, BOTTOM - 30.0), 0.5)
+        if s < MAX_FOES { w.foes[s].vx = a.cos() * 100.0 }
+    }
+}
+
+/// THE COAGULANT. Rings of clots, then a charge. Dodge the charge and the ropes stun it.
+/// States: 1 stalk, 2 wind up, 3 charge.
+pub fn World.coagulant(mut w: World, mut f: Fluid, i: u64, pace: f32, dt: f32) {
+    let e = w.foes[i]
+    let dx = w.x - e.x
+    let dy = w.y - e.y
+    let d = hypot(dx, dy) + 0.001
+    let hurt = 1.0 - e.hp / e.full
+    e.t -= dt
+    e.face += turn_to(e.face, dy.atan2(dx)) * minf(dt * 3.0, 1.0)
+    if e.state == 1 {
+        e.seek(w.x, w.y, (62.0 + hurt * 40.0) * pace, 1.6, dt)
+        e.t2 -= dt
+        if e.t2 <= 0.0 {
+            e.t2 = 1.9 - hurt * 0.7
+            let n: u32 = if hurt > 0.5 { 20 } else { 14 }
+            let from = w.between(0.0, 1.0)
+            w.ring(e.x, e.y, from, n, 190.0 + hurt * 50.0, 11.0)
+        }
+        if e.t <= 0.0 {
+            e.state = 2
+            e.t = 0.95 - hurt * 0.3
+            w.tell(EV_ROAR, e.x, e.y, 0.0, 0.0)
+        }
+    } else if e.state == 2 {
+        e.vx -= e.vx * dt * 5.0
+        e.vy -= e.vy * dt * 5.0
+        e.ax = dx / d
+        e.ay = dy / d
+        if e.t <= 0.0 {
+            e.state = 3
+            e.t = 1.5
+            e.vx = e.ax * 740.0
+            e.vy = e.ay * 740.0
+        }
+    } else {
+        e.vx = e.ax * 740.0
+        e.vy = e.ay * 740.0
+        f.push(e.x, e.y, 90.0, e.vx, e.vy, 0.5)
+        let nx = e.x + e.vx * dt
+        let ny = e.y + e.vy * dt
+        let wall = nx < RING + e.r || nx > RIGHT - e.r || ny < RING + e.r || ny > BOTTOM - e.r
+        if wall || e.t <= 0.0 {
+            e.state = 1
+            e.t = w.between(4.0, 5.5) - hurt * 1.5
+            e.t2 = 1.2
+            if wall {
+                e.stun = 1.7
+                w.tell(EV_BLAST, e.x, e.y, 1.0, 0.0)
+                f.pour(e.x, e.y, 120.0, std.simd.f32x4.from_array([1.4, 0.0, 0.0, 0.0]))
+                f.burst(e.x, e.y, 90.0, 3000.0)
+                w.spray(0, e.x, e.y, 40, 520.0, 7.0)
+                w.foes[i] = e
+                w.helpers(FOE_CLOT, if hurt > 0.5 { 4 } else { 2 }, e.x, e.y)
+                return
+            }
+        }
+    }
+    w.foes[i] = e
+}
+
+/// THE LEECH QUEEN. Circles the ring dragging her tail, stops to swallow it all (fight the
+/// current, or she heals), then throws it back as acid.
+/// States: 1 circle, 2 inhale, 3 spew.
+pub fn World.queen(mut w: World, mut f: Fluid, i: u64, pace: f32, dt: f32) {
+    let e = w.foes[i]
+    let hurt = 1.0 - e.hp / e.full
+    let dx = w.x - e.x
+    let dy = w.y - e.y
+    e.t -= dt
+    if e.state == 1 {
+        e.ax += dt * (0.62 + hurt * 0.35) * pace
+        let tx = 640.0 + (e.ax).cos() * 440.0
+        let ty = 360.0 + (e.ax * 2.0).sin() * 210.0
+        e.seek(tx, ty, 330.0 * pace, 3.0, dt)
+        e.t2 -= dt
+        if e.t2 <= 0.0 {
+            e.t2 = 0.85 - hurt * 0.3
+            let a = dy.atan2(dx)
+            for k in -1i32..=1i32 {
+                let b = a + k.to_f32() * 0.2
+                w.shoot(e.x + b.cos() * 40.0, e.y + b.sin() * 40.0, b.cos() * 260.0, b.sin() * 260.0, 8.0, 10.0)
+            }
+            w.tell(EV_SPIT, e.x, e.y, 0.0, 0.0)
+        }
+        if e.t <= 0.0 {
+            e.state = 2
+            e.t = 3.0
+            e.belly = 0.0
+            w.tell(EV_ROAR, e.x, e.y, 1.0, 0.0)
+        }
+    } else if e.state == 2 {
+        e.vx -= e.vx * dt * 4.0
+        e.vy -= e.vy * dt * 4.0
+        f.swirl(e.x, e.y, 430.0, -2100.0 * dt, 1500.0 * dt)
+        f.burst(e.x, e.y, 40.0, -900.0)
+        let got = f.drink(e.x, e.y, 60.0, 0.12)
+        e.belly = minf(e.belly + got * 0.0008, 1.0)
+        e.hp = minf(e.hp + minf(got * 0.05, 34.0 * dt), e.full)
+        let d = hypot(dx, dy) + 1.0
+        if d < 460.0 {
+            w.vx -= dx / d * 1500.0 * dt
+            w.vy -= dy / d * 1500.0 * dt
+        }
+        if e.t <= 0.0 {
+            e.state = 3
+            e.t = 2.6
+            e.ay = dy.atan2(dx) - 0.8
+        }
+    } else {
+        e.vx -= e.vx * dt * 4.0
+        e.vy -= e.vy * dt * 4.0
+        e.ay += dt * (1.1 + hurt * 0.6)
+        let arms: u32 = if hurt > 0.45 { 5 } else { 3 }
+        e.t2 += dt * 30.0
+        while e.t2 >= 1.0 {
+            e.t2 -= 1.0
+            for k in 0..arms {
+                let a = e.ay + k.to_f32() * std.f32.TAU / arms.to_f32()
+                w.slug(Slug {
+                    live: 1, side: 1, x: e.x + a.cos() * 44.0, y: e.y + a.sin() * 44.0, vx: a.cos() * 620.0,
+                    vy: a.sin() * 620.0, r: 15.0, life: 0.75, full: 0.75, harm: 4.0, acid: 0.55, frost: 0.0, fire: 0.0
+                })
+            }
+        }
+        if e.t <= 0.0 {
+            e.state = 1
+            e.t = w.between(5.0, 7.0)
+            e.t2 = 0.5
+            w.foes[i] = e
+            w.helpers(FOE_LEECH, if hurt > 0.5 { 5 } else { 3 }, e.x, e.y)
+            return
+        }
+    }
+    e.face += turn_to(e.face, if e.state == 1 { e.vy.atan2(e.vx) } else { dy.atan2(dx) }) * minf(dt * 5.0, 1.0)
+    w.foes[i] = e
+}
+
+/// Her tail follows a fixed distance behind.
+pub fn World.tail_step(mut w: World, mut f: Fluid, dt: f32) {
+    for i in 0..MAX_FOES {
+        if w.foes[i].kind != BOSS_QUEEN || w.foes[i].state == 0 { continue }
+        let px = w.foes[i].x
+        let py = w.foes[i].y
+        for k in 0..MAX_SEGS {
+            let gap = 30.0 - k.to_f32() * 0.9
+            let dx = w.segs_x[k] - px
+            let dy = w.segs_y[k] - py
+            let d = hypot(dx, dy) + 0.001
+            w.segs_x[k] = px + dx / d * minf(d, gap)
+            w.segs_y[k] = py + dy / d * minf(d, gap)
+            px = w.segs_x[k]
+            py = w.segs_y[k]
+            let r = 30.0 - k.to_f32() * 1.7
+            let fx = w.x - px
+            let fy = w.y - py
+            if hypot(fx, fy) < r + 14.0 { w.take_hit(mut f, 12.0, fx, fy) }
+        }
+        f.push(px, py, 24.0, w.foes[i].vx, w.foes[i].vy, 0.3 * minf(dt * 60.0, 1.0))
+    }
+}
+
+/// THE CHAMP. A black heart with your own moves. Its hose and yours can meet in the middle.
+/// States: 1 box, 2 clinch (rush you), 3 unload.
+pub fn World.champ(mut w: World, mut f: Fluid, i: u64, pace: f32, dt: f32) {
+    let e = w.foes[i]
+    let dx = w.x - e.x
+    let dy = w.y - e.y
+    let d = hypot(dx, dy) + 0.001
+    let hurt = 1.0 - e.hp / e.full
+    e.t -= dt
+    let to = dy.atan2(dx)
+    e.face += turn_to(e.face, to) * minf(dt * (3.4 + hurt * 1.6), 1.0)
+    if e.state == 1 {
+        let side: f32 = if (w.time * 0.35 + e.seed).sin() > 0.0 { 1.0 } else { -1.0 }
+        let want: f32 = if d < 240.0 { -1.0 } else if d > 340.0 { 1.0 } else { 0.0 }
+        e.seek(e.x + (dx * want - dy * side) / d * 90.0, e.y + (dy * want + dx * side) / d * 90.0, (190.0 + hurt * 60.0) * pace, 4.0, dt)
+        // Three seconds on, one off.
+        let beat = (w.time * 0.25 + e.seed).fract()
+        if beat < 0.62 + hurt * 0.2 {
+            e.t2 += dt * 34.0
+            while e.t2 >= 1.0 {
+                e.t2 -= 1.0
+                let a = e.face + w.between(-0.05, 0.05)
+                w.slug(Slug {
+                    live: 1, side: 1, x: e.x + a.cos() * 34.0, y: e.y + a.sin() * 34.0, vx: a.cos() * 760.0,
+                    vy: a.sin() * 760.0, r: 14.0, life: 0.6, full: 0.6, harm: 3.4, acid: 0.4, frost: 0.0, fire: 0.0
+                })
+            }
+        }
+        if e.t <= 0.0 {
+            let c = w.roll()
+            e.state = if c < 0.5 { 2 } else { 3 }
+            e.t = if e.state == 2 { 0.5 } else { 0.8 }
+            w.tell(EV_ROAR, e.x, e.y, 2.0, 0.0)
+        }
+    } else if e.state == 2 {
+        // Telegraph, then a dash straight through you, ending in a blow.
+        if e.t > 0.18 {
+            e.vx -= e.vx * dt * 9.0
+            e.vy -= e.vy * dt * 9.0
+            e.ax = to.cos()
+            e.ay = to.sin()
+        } else if e.t > -0.3 {
+            e.vx = e.ax * 860.0
+            e.vy = e.ay * 860.0
+            f.push(e.x, e.y, 46.0, e.vx, e.vy, 0.8)
+            f.pour(e.x, e.y, 26.0, std.simd.f32x4.from_array([0.6, 0.5, 0.0, 0.0]))
+        } else {
+            e.state = 1
+            e.t = w.between(2.6, 4.0) - hurt
+            f.burst(e.x, e.y, 70.0, 2600.0)
+            f.swirl(e.x, e.y, 180.0, 620.0, 0.0)
+            w.tell(EV_BLOW, e.x, e.y, 150.0, 1.0)
+            if d < 128.0 { w.take_hit(mut f, 14.0, dx, dy) }
+            let n: u32 = if hurt > 0.5 { 16 } else { 10 }
+            w.ring(e.x, e.y, to, n, 230.0, 10.0)
+        }
+    } else {
+        e.vx -= e.vx * dt * 5.0
+        e.vy -= e.vy * dt * 5.0
+        if e.t <= 0.0 {
+            if hurt > 0.35 { w.whirl(w.x, w.y, 170.0, 3.2, 1.3, 1) }
+            for k in 0..3 {
+                let ox = w.between(-190.0, 190.0)
+                let oy = w.between(-150.0, 150.0)
+                w.spout(1, w.x + ox, w.y + oy, 0.9 + k.to_f32() * 0.15, 60.0, 16.0)
+            }
+            if hurt > 0.6 { w.helpers(FOE_MITE, 4, e.x, e.y) }
+            e.state = 1
+            e.t = w.between(2.6, 4.2) - hurt
+        }
+    }
+    w.foes[i] = e
+}

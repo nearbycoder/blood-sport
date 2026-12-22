@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Blood Sport: fight</title>
+<meta name="description" content="A boxing match where the blood is the weapon. Real liquid, fifteen rounds, no towels.">
+<meta name="theme-color" content="#120a0d">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/league-gothic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../wasm/bloodsport.wasm" as="fetch" crossorigin>
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/play.css">
+</head>
+<body>
+<canvas id="ring" aria-label="The ring"></canvas>
+<canvas id="over" aria-hidden="true"></canvas>
+
+<div id="hud" hidden>
+  <div class="vitals">
+    <div class="bar hp"><b id="hp-n">100</b><i><s id="hp-lag"></s><u id="hp-f"></u></i><span>Health</span></div>
+    <div class="bar tank"><b id="tank-n">100</b><i><u id="tank-f"></u></i><span>Pressure</span></div>
+  </div>
+  <div class="moves">
+    <button id="m-dash" class="move" tabindex="-1"><kbd>Space</kbd><span>Dash</span></button>
+    <button id="m-blow" class="move" tabindex="-1"><kbd>E</kbd><span>Body blow</span></button>
+    <button id="m-rush" class="move rush" tabindex="-1"><kbd>Q</kbd><span>Blood rush</span></button>
+  </div>
+  <div class="card">
+    <div class="combo" id="combo"></div>
+    <div class="score" id="score">0</div>
+    <div class="line"><span id="round">Round 1</span><span id="teeth">0 teeth</span></div>
+  </div>
+</div>
+<div id="boss" hidden><span id="boss-name"></span><i><u id="boss-f"></u></i></div>
+<button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+<div id="call" aria-live="polite"></div>
+<div id="coach" hidden></div>
+<div id="thumbs" aria-hidden="true"><i id="t-move"></i><i id="t-aim"></i></div>
+<main id="screen"><div class="loading"><h1>Blood Sport</h1><p>Filling the bucket…</p></div></main>
+<div id="turn"><p>Turn your phone sideways.<br>The ring is wide.</p></div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#efe4cb">Blood Sport needs JavaScript and WebAssembly.</p></noscript>
+<script type="module" src="../js/game.js"></script>
+</body>
+</html>

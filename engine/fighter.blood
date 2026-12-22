@@ -1,0 +1,368 @@
+/// You: a heart with gloves on. Movement, the hose, the dash, the body blow and blood rush.
+namespace sport
+
+/// Fly your stream's liquids: base blood plus whatever your upgrades and fighter add.
+pub fn World.mix_acid(w: World) -> f32 {
+    if w.phase == PHASE_GYM && w.brush == 1 { return 0.9 }
+    let l = w.level(UP_ACID)
+    if l > 0.0 { 0.22 + l * 0.16 } else { 0.0 }
+}
+
+pub fn World.mix_frost(w: World) -> f32 {
+    if w.phase == PHASE_GYM && w.brush == 2 { return 0.9 }
+    let l = w.level(UP_FROST)
+    if l > 0.0 { 0.22 + l * 0.16 } else { 0.0 }
+}
+
+pub fn World.mix_fire(w: World) -> f32 {
+    if w.phase == PHASE_GYM && w.brush == 3 { return 1.0 }
+    let l = w.level(UP_FIRE)
+    if l > 0.0 { 0.26 + l * 0.18 } else { 0.0 }
+}
+
+/// Send one stream out at angle `a`.
+pub fn World.jet(mut w: World, x: f32, y: f32, a: f32, power: f32, width: f32) {
+    let rushing: f32 = if w.rush_t > 0.0 { 1.0 } else { 0.0 }
+    let wob = w.between(-0.035, 0.035)
+    let quick = w.between(0.92, 1.06)
+    let speed = 860.0 * (1.0 + w.level(UP_HAYMAKER) * 0.07) * quick
+    let life = 0.52 + rushing * 0.12
+    let c = (a + wob).cos()
+    let s = (a + wob).sin()
+    let harm = w.punch() * power * (1.0 + rushing * 0.6)
+    let r = (13.0 + rushing * 6.0) * (1.0 + w.level(UP_WIDE) * 0.2) * width
+    let acid = w.mix_acid()
+    let frost = w.mix_frost()
+    let fire = w.mix_fire()
+    w.slug(Slug {
+        live: 1, side: 0, x: x + c * 32.0, y: y + s * 32.0, vx: c * speed + w.vx * 0.3, vy: s * speed + w.vy * 0.3,
+        r, life, full: life, harm, acid, frost, fire
+    })
+}
+
+/// Hurt the fighter. `(kx, ky)` is the way the hit travels.
+pub fn World.take_hit(mut w: World, mut f: Fluid, harm: f32, kx: f32, ky: f32) {
+    if w.phase != PHASE_FIGHT || w.guard > 0.0 { return }
+    if w.shield > 0 {
+        w.shield -= 1
+        w.guard = 1.0
+        w.tell(EV_BLOCK, w.x, w.y, 0.0, 0.0)
+        return
+    }
+    w.hp -= harm
+    w.guard = 0.75
+    w.squish = 1.0
+    let n = hypot(kx, ky) + 0.001
+    w.vx += kx / n * 420.0
+    w.vy += ky / n * 420.0
+    w.combo_t = w.combo_t * 0.5
+    let x = w.x
+    let y = w.y
+    w.spray(0, x, y, 26, 320.0, 5.0)
+    f.pour(x, y, 46.0, std.simd.f32x4.from_array([0.8, 0.0, 0.0, 0.0]))
+    f.burst(x, y, 40.0, 900.0)
+    w.tell(EV_HURT, x, y, harm, w.hp)
+    let counter = w.level(UP_COUNTER)
+    if counter > 0.0 {
+        w.shock(mut f, x, y, 120.0 + counter * 35.0, 22.0 * counter, 520.0)
+    }
+    if w.hp <= 0.0 {
+        w.hp = 0.0
+        w.phase = PHASE_DOWN
+        w.clock = 0.0
+        w.slow = 1.6
+        w.spray(0, x, y, 160, 620.0, 8.0)
+        f.pour(x, y, 130.0, std.simd.f32x4.from_array([2.2, 0.0, 0.0, 0.0]))
+        f.burst(x, y, 90.0, 5200.0)
+        w.tell(EV_KO, x, y, 0.0, 0.0)
+    }
+}
+
+/// A pressure wave: throws liquid, foes and shots outward.
+pub fn World.shock(mut w: World, mut f: Fluid, x: f32, y: f32, r: f32, harm: f32, force: f32) {
+    f.burst(x, y, r * 0.42, 2600.0)
+    f.swirl(x, y, r * 1.15, force * 1.5, 0.0)
+    for i in 0..MAX_FOES {
+        if w.foes[i].kind != 0 && w.foes[i].state != 0 {
+            let dx = w.foes[i].x - x
+            let dy = w.foes[i].y - y
+            let d = hypot(dx, dy) + 0.01
+            let reach = r + w.foes[i].r
+            if d < reach {
+                let k = 1.0 - d / reach * 0.55
+                let heavy = heft(w.foes[i].kind)
+                w.foes[i].vx += dx / d * force * 1.55 * k / heavy
+                w.foes[i].vy += dy / d * force * 1.55 * k / heavy
+                w.wound(mut f, i, harm * k, true)
+            }
+        }
+    }
+    for i in 0..MAX_SHOTS {
+        if w.shots[i].live == 1 {
+            let dx = w.shots[i].x - x
+            let dy = w.shots[i].y - y
+            let d = hypot(dx, dy) + 0.01
+            if d < r {
+                w.shots[i].vx = dx / d * 460.0
+                w.shots[i].vy = dy / d * 460.0
+                w.shots[i].turned = 1
+            }
+        }
+    }
+}
+
+pub fn World.fighter_step(mut w: World, mut f: Fluid, pad: Pad, dt: f32) {
+    let gym = w.phase == PHASE_GYM
+    let mx = pad.mx
+    let my = pad.my
+    let m = hypot(mx, my)
+    if m > 1.0 {
+        mx = mx / m
+        my = my / m
+    }
+    let brisk: f32 = match w.fighter {
+        1 => 1.06
+        2 => 0.94
+        4 => 1.12
+        _ => 1.0
+    }
+    let top = 262.0 * brisk * (1.0 + w.level(UP_FOOTWORK) * 0.09) * (1.0 + w.gym[3].to_f32() * 0.03)
+    let here = f.feel_disc(w.x, w.y, 14.0)
+
+    // The hose kicks back, and the current carries you a little.
+    let drag = 1.0 - (-dt * 9.0).exp()
+    let kick: f32 = if w.firing > 0.0 { 34.0 } else { 0.0 }
+    let want_x = mx * top + clampf(here.u, -500.0, 500.0) * 0.12 - w.aim.cos() * kick
+    let want_y = my * top + clampf(here.v, -500.0, 500.0) * 0.12 - w.aim.sin() * kick
+    w.vx += (want_x - w.vx) * drag
+    w.vy += (want_y - w.vy) * drag
+
+    w.aim = (pad.ay - w.y).atan2(pad.ax - w.x)
+    w.guard = maxf(w.guard - dt, 0.0)
+    w.dash_cd = maxf(w.dash_cd - dt, 0.0)
+    w.blow_cd = maxf(w.blow_cd - dt, 0.0)
+    w.squish = maxf(w.squish - dt * 3.0, 0.0)
+    w.firing = maxf(w.firing - dt * 8.0, 0.0)
+    w.beat += dt * (1.25 + w.firing * 1.4 + (1.0 - w.hp / w.max_hp()) * 1.2)
+
+    // Dash: a hard surge that ploughs the liquid aside and cannot be hit.
+    if pad.dash && w.dash_cd <= 0.0 {
+        let dx = if m > 0.2 { mx } else { w.aim.cos() }
+        let dy = if m > 0.2 { my } else { w.aim.sin() }
+        let n = hypot(dx, dy) + 0.001
+        w.dash_x = dx / n
+        w.dash_y = dy / n
+        w.dash = 0.17
+        w.guard = maxf(w.guard, 0.32)
+        w.dash_cd = 1.15 * (1.0 - w.level(UP_FOOTWORK) * 0.12)
+        w.tell(EV_DASH, w.x, w.y, 0.0, 0.0)
+    }
+    if w.dash > 0.0 {
+        w.dash -= dt
+        w.vx = w.dash_x * 980.0
+        w.vy = w.dash_y * 980.0
+        f.push(w.x, w.y, 34.0, w.vx, w.vy, 0.9)
+        let trail = w.level(UP_TRAIL)
+        if trail > 0.0 {
+            let e = std.simd.f32x4.from_array([0.9, w.mix_acid(), w.mix_frost(), w.mix_fire()])
+            f.pour(w.x, w.y, 26.0 + trail * 6.0, e)
+            let side = w.dash_y
+            let across = w.dash_x
+            for k in 0..2 {
+                let s: f32 = if k == 0 { 1.0 } else { -1.0 }
+                w.slug(Slug {
+                    live: 1, side: 0, x: w.x, y: w.y, vx: -side * s * 520.0, vy: across * s * 520.0,
+                    r: 15.0, life: 0.3, full: 0.3, harm: w.punch() * trail * 1.5,
+                    acid: w.mix_acid(), frost: w.mix_frost(), fire: w.mix_fire()
+                })
+            }
+        }
+    }
+
+    // Body blow.
+    if pad.blow && w.blow_cd <= 0.0 {
+        let l = w.level(UP_BLOW)
+        w.blow_cd = 5.2 * (1.0 - l * 0.13)
+        w.squish = 1.0
+        w.guard = maxf(w.guard, 0.25)
+        let x = w.x
+        let y = w.y
+        f.pour(x, y, 60.0, std.simd.f32x4.from_array([0.9, w.mix_acid(), w.mix_frost(), w.mix_fire()]))
+        w.shock(mut f, x, y, 165.0 + l * 28.0, 18.0 + l * 16.0, 560.0 + l * 60.0)
+        w.tell(EV_BLOW, x, y, 165.0 + l * 28.0, 0.0)
+        let u = w.level(UP_UNDERTOW)
+        if u > 0.0 {
+            let ax = clampf(pad.ax, RING + 60.0, RIGHT - 60.0)
+            let ay = clampf(pad.ay, RING + 60.0, BOTTOM - 60.0)
+            w.whirl(ax, ay, 120.0 + u * 28.0, 3.0 + u * 0.8, 1.0 + u * 0.3, 0)
+        }
+    }
+
+    // Blood rush.
+    if w.rush_t > 0.0 {
+        w.rush_t -= dt
+        w.rush = maxf(w.rush_t, 0.0) / (6.0 + w.level(UP_CROWD) * 1.5) * 100.0
+    } else if pad.rush && w.rush >= 100.0 {
+        w.rush_t = 6.0 + w.level(UP_CROWD) * 1.5
+        w.guard = maxf(w.guard, 0.8)
+        let x = w.x
+        let y = w.y
+        f.pour(x, y, 120.0, std.simd.f32x4.from_array([1.6, 0.0, 0.0, 0.0]))
+        w.shock(mut f, x, y, 260.0, 40.0, 820.0)
+        w.tell(EV_RUSH, x, y, 0.0, 0.0)
+    }
+
+    // The hose. Three ticks out of four carry a slug, so a stream is about 45 slugs a second.
+    let cap = w.max_tank()
+    let free = gym || w.rush_t > 0.0
+    w.dry = maxf(w.dry - dt, 0.0)
+    if pad.fire && (free || (w.tank > 0.0 && w.dry <= 0.0)) {
+        w.firing = 1.0
+        w.spray_t += dt * 48.0
+        if !free { w.tank -= 25.0 * dt }
+        let x = w.x
+        let y = w.y
+        let a = w.aim
+        while w.spray_t >= 1.0 {
+            w.spray_t -= 1.0
+            w.poured += 1.0
+            w.jet(x, y, a, 1.0, 1.0)
+            let extra = w.lv[UP_ONETWO]
+            if extra >= 1 { w.jet(x, y, a + 0.24, 0.5, 0.8) }
+            if extra >= 2 { w.jet(x, y, a - 0.24, 0.5, 0.8) }
+            if extra >= 3 { w.jet(x, y, a + std.f32.PI, 0.8, 0.9) }
+        }
+        if !free && w.tank <= 0.0 {
+            w.tank = 0.0
+            w.dry = 0.7
+            w.tell(EV_DRY, x, y, 0.0, 0.0)
+        }
+    } else {
+        // Refill: slowly from nothing, fast from the blood you stand in.
+        let slow_regen = (13.0 + w.level(UP_RESERVES) * 3.0) * (1.0 + w.gym[2].to_f32() * 0.08)
+        let reach = 30.0 + w.level(UP_REACH) * 14.0
+        let gain = slow_regen * dt
+        if w.tank < cap || w.hp < w.max_hp() {
+            let got = f.drink(w.x, w.y, reach, 0.055)
+            gain += minf(got * 0.055, 60.0 * dt)
+            let wind = w.level(UP_WIND)
+            if wind > 0.0 && got > 1.0 && w.hp < w.max_hp() {
+                w.hp = minf(w.hp + minf(got * 0.004, 2.2 * dt) * wind, w.max_hp())
+            }
+        }
+        w.tank = minf(w.tank + gain, cap)
+    }
+
+    w.x += w.vx * dt
+    w.y += w.vy * dt
+    w.x = clampf(w.x, RING + 22.0, RIGHT - 22.0)
+    w.y = clampf(w.y, RING + 22.0, BOTTOM - 22.0)
+    for i in 0..w.n_posts.to_u64() {
+        let p = w.posts[i]
+        let dx = w.x - p.x
+        let dy = w.y - p.y
+        let d = hypot(dx, dy) + 0.001
+        let gap = p.r + 21.0
+        if d < gap {
+            w.x = p.x + dx / d * gap
+            w.y = p.y + dy / d * gap
+        }
+    }
+    f.push(w.x, w.y, 22.0, w.vx, w.vy, 0.25)
+
+    // Someone else's acid and fire bite, unless you have learned to carry them.
+    if !gym && w.guard <= 0.0 {
+        let sting: f32 = 0.0
+        if w.lv[UP_ACID] == 0 && here.acid > 0.25 { sting += here.acid * 9.0 }
+        if w.lv[UP_FIRE] == 0 && here.fire > 0.25 { sting += here.fire * 12.0 }
+        if sting > 0.0 {
+            w.hp = maxf(w.hp - minf(sting, 16.0) * dt, 1.0)
+            w.squish = maxf(w.squish, 0.25)
+        }
+    }
+
+    w.partners_step(dt)
+    w.volt_step(mut f, dt)
+    w.uppercut_step(dt)
+}
+
+/// Sparring partners: droplets that orbit you and throw their own short jabs.
+pub fn World.partners_step(mut w: World, dt: f32) {
+    let n = w.lv[UP_PARTNERS]
+    if n == 0 || w.phase == PHASE_DOWN { return }
+    for k in 0..n {
+        let a = w.time * 2.1 + k.to_f32() * std.f32.TAU / n.to_f32()
+        let px = w.x + a.cos() * 66.0
+        let py = w.y + a.sin() * 66.0
+        let t = w.nearest(px, py, 270.0)
+        let chance = w.roll()
+        if t < MAX_FOES && chance < dt * 15.0 {
+            let aim = (w.foes[t].y - py).atan2(w.foes[t].x - px)
+            w.jet(px - aim.cos() * 16.0, py - aim.sin() * 16.0, aim, 0.95, 0.75)
+        }
+    }
+}
+
+/// Live wire: lightning that jumps between foes standing in the wet.
+pub fn World.volt_step(mut w: World, mut f: Fluid, dt: f32) {
+    let l = w.level(UP_VOLT)
+    if l <= 0.0 { return }
+    w.volt_t -= dt
+    if w.volt_t > 0.0 { return }
+    w.volt_t = 1.5 - l * 0.22
+    let x = w.x
+    let y = w.y
+    let reach: f32 = 330.0
+    let hops = 2 + w.lv[UP_VOLT] * 2
+    let struck = false
+    for _h in 0..hops {
+        let best = MAX_FOES
+        let bd = reach * reach
+        for i in 0..MAX_FOES {
+            let e = w.foes[i]
+            if e.kind != 0 && e.state != 0 && e.zap <= 0.0 {
+                let dx = e.x - x
+                let dy = e.y - y
+                let d = dx * dx + dy * dy
+                if d < bd && f.feel_disc(e.x, e.y, e.r).blood > 0.12 {
+                    bd = d
+                    best = i
+                }
+            }
+        }
+        if best == MAX_FOES { break }
+        w.foes[best].zap = 0.35
+        w.foes[best].stun = maxf(w.foes[best].stun, 0.22)
+        let nx = w.foes[best].x
+        let ny = w.foes[best].y
+        w.arc(x, y, nx, ny)
+        w.spray(4, nx, ny, 5, 260.0, 3.0)
+        w.wound(mut f, best, 9.0 + l * 5.0, false)
+        x = nx
+        y = ny
+        reach = 210.0
+        struck = true
+    }
+    if struck { w.tell(EV_ZAP, x, y, l, 0.0) } else { w.volt_t = 0.25 }
+}
+
+/// Uppercut: every so often a geyser goes up under someone.
+pub fn World.uppercut_step(mut w: World, dt: f32) {
+    let l = w.level(UP_UPPERCUT)
+    if l <= 0.0 { return }
+    w.spout_t -= dt
+    if w.spout_t > 0.0 { return }
+    w.spout_t = 3.4 - l * 0.45
+    for _k in 0..(1 + w.lv[UP_UPPERCUT] / 2) {
+        let pick = w.between(0.0, 95.9).to_u32().to_u64()
+        for j in 0..MAX_FOES {
+            let i = (pick + j) % MAX_FOES
+            if w.foes[i].kind != 0 && w.foes[i].state != 0 {
+                let x = w.foes[i].x + w.foes[i].vx * 0.35
+                let y = w.foes[i].y + w.foes[i].vy * 0.35
+                w.spout(0, x, y, 0.5, 62.0 + l * 8.0, 26.0 + l * 14.0)
+                break
+            }
+        }
+    }
+}

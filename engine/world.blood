@@ -1,0 +1,447 @@
+/// The state of one bout: a flat struct the host allocates once and lends to every call.
+/// Positions are world units; the canvas is 1280x720 and the ring sits inside it.
+namespace sport
+
+pub const RING: f32 = 44.0
+pub const RIGHT: f32 = 1236.0
+pub const BOTTOM: f32 = 676.0
+
+pub const MAX_FOES: u64 = 96
+pub const MAX_SHOTS: u64 = 320
+pub const MAX_SLUGS: u64 = 512
+pub const MAX_MOTES: u64 = 2400
+pub const MAX_TEETH: u64 = 160
+pub const MAX_WHIRLS: u64 = 10
+pub const MAX_SPOUTS: u64 = 16
+pub const MAX_ARCS: u64 = 48
+pub const MAX_POSTS: u64 = 8
+pub const MAX_EVENTS: u64 = 96
+pub const MAX_SEGS: u64 = 12
+
+/// Where the bout is. `Corner` waits for the host to pick an upgrade.
+pub const PHASE_IDLE: u32 = 0
+pub const PHASE_FIGHT: u32 = 1
+pub const PHASE_BELL: u32 = 2
+pub const PHASE_CORNER: u32 = 3
+pub const PHASE_DOWN: u32 = 4
+pub const PHASE_CHAMP: u32 = 5
+pub const PHASE_GYM: u32 = 6
+
+pub const FOE_CLOT: u32 = 1
+pub const FOE_LEECH: u32 = 2
+pub const FOE_SPITTER: u32 = 3
+pub const FOE_BLISTER: u32 = 4
+pub const FOE_SCAB: u32 = 5
+pub const FOE_SPLITTER: u32 = 6
+pub const FOE_RAZOR: u32 = 7
+pub const FOE_MITE: u32 = 8
+pub const FOE_BAG: u32 = 9
+pub const BOSS_COAGULANT: u32 = 10
+pub const BOSS_QUEEN: u32 = 11
+pub const BOSS_CHAMP: u32 = 12
+
+/// Upgrades, by index into `World.lv`.
+pub const UP_HAYMAKER: u64 = 0
+pub const UP_WIDE: u64 = 1
+pub const UP_RESERVES: u64 = 2
+pub const UP_FOOTWORK: u64 = 3
+pub const UP_CHIN: u64 = 4
+pub const UP_WIND: u64 = 5
+pub const UP_FIRE: u64 = 6
+pub const UP_FROST: u64 = 7
+pub const UP_ACID: u64 = 8
+pub const UP_VOLT: u64 = 9
+pub const UP_UNDERTOW: u64 = 10
+pub const UP_ONETWO: u64 = 11
+pub const UP_PARTNERS: u64 = 12
+pub const UP_HEMO: u64 = 13
+pub const UP_TRAIL: u64 = 14
+pub const UP_BLOW: u64 = 15
+pub const UP_UPPERCUT: u64 = 16
+pub const UP_JAW: u64 = 17
+pub const UP_COUNTER: u64 = 18
+pub const UP_REACH: u64 = 19
+pub const UP_ROPES: u64 = 20
+pub const UP_CUTMAN: u64 = 21
+pub const UP_CROWD: u64 = 22
+pub const UP_COUNT: u64 = 23
+
+pub const EV_KILL: u32 = 1
+pub const EV_HURT: u32 = 2
+pub const EV_DASH: u32 = 3
+pub const EV_BLOW: u32 = 4
+pub const EV_RUSH: u32 = 5
+pub const EV_ROUND: u32 = 6
+pub const EV_BELL: u32 = 7
+pub const EV_BOSS: u32 = 8
+pub const EV_BOSS_DOWN: u32 = 9
+pub const EV_TOOTH: u32 = 10
+pub const EV_SPIT: u32 = 11
+pub const EV_SHATTER: u32 = 12
+pub const EV_SLAM: u32 = 13
+pub const EV_BLAST: u32 = 14
+pub const EV_ZAP: u32 = 15
+pub const EV_KO: u32 = 16
+pub const EV_CHAMP: u32 = 17
+pub const EV_ROPE: u32 = 18
+pub const EV_PARRY: u32 = 19
+pub const EV_NUMBER: u32 = 20
+pub const EV_HEAL: u32 = 21
+pub const EV_SPOUT: u32 = 22
+pub const EV_DRY: u32 = 23
+pub const EV_COMBO: u32 = 24
+pub const EV_CORNER: u32 = 26
+pub const EV_BLOCK: u32 = 27
+pub const EV_FREEZE: u32 = 28
+pub const EV_ROAR: u32 = 29
+
+@repr(C) @derive(Copy)
+pub struct Foe {
+    kind: u32
+    /// 0 climbing in, 1 fighting, higher values belong to each kind.
+    state: u32
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    r: f32
+    hp: f32
+    full: f32
+    t: f32
+    t2: f32
+    face: f32
+    flash: f32
+    burn: f32
+    chill: f32
+    frozen: f32
+    armor: f32
+    stun: f32
+    seed: f32
+    belly: f32
+    zap: f32
+    owed: f32
+    ax: f32
+    ay: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Shot {
+    live: u32
+    /// 1 once the player's stream has turned it around.
+    turned: u32
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    r: f32
+    life: f32
+    harm: f32
+}
+
+/// A pulse of a jet: it flies, drags the liquid along and wets everything it passes.
+@repr(C) @derive(Copy)
+pub struct Slug {
+    live: u32
+    /// 0 is yours, 1 is a foe's.
+    side: u32
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    r: f32
+    life: f32
+    full: f32
+    harm: f32
+    acid: f32
+    frost: f32
+    fire: f32
+}
+
+/// A speck in the air. Wet kinds (0-2) splash into the dye where they land.
+@repr(C) @derive(Copy)
+pub struct Mote {
+    kind: u32
+    x: f32
+    y: f32
+    z: f32
+    vx: f32
+    vy: f32
+    vz: f32
+    life: f32
+    full: f32
+    size: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Tooth {
+    worth: u32
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    rot: f32
+    life: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Whirl { x: f32, y: f32, r: f32, life: f32, full: f32, pull: f32, side: u32 }
+
+/// A column of liquid about to erupt (`t` counts down through zero).
+@repr(C) @derive(Copy)
+pub struct Spout { live: u32, side: u32, x: f32, y: f32, t: f32, r: f32, harm: f32 }
+
+@repr(C) @derive(Copy)
+pub struct Arc { x0: f32, y0: f32, x1: f32, y1: f32, life: f32 }
+
+@repr(C) @derive(Copy)
+pub struct Post { x: f32, y: f32, r: f32 }
+
+@repr(C) @derive(Copy)
+pub struct Event { kind: u32, x: f32, y: f32, a: f32, b: f32 }
+
+@repr(C)
+pub struct World {
+    rng: u32
+    phase: u32
+    time: f32
+    /// Seconds in this phase.
+    clock: f32
+    slow: f32
+    bot: u32
+
+    // the fighter
+    fighter: u32
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    aim: f32
+    hp: f32
+    tank: f32
+    dry: f32
+    guard: f32
+    dash: f32
+    dash_x: f32
+    dash_y: f32
+    dash_cd: f32
+    blow_cd: f32
+    rush: f32
+    rush_t: f32
+    beat: f32
+    firing: f32
+    squish: f32
+    shield: u32
+    spout_t: f32
+    volt_t: f32
+    spray_t: f32
+    held: u32
+
+    // the card
+    round: u32
+    title: u32
+    purse: f32
+    spawn_t: f32
+    boss: u32
+    score: f32
+    combo: u32
+    combo_t: f32
+    best_combo: u32
+    kills: u32
+    teeth: u32
+    dealt: f32
+    poured: f32
+    picks: u32
+    rerolls: u32
+    offer0: u32
+    offer1: u32
+    offer2: u32
+    drain: f32
+    /// Gym brush: which liquid the hose carries (0 = your upgrades, 1 acid, 2 frost, 3 fire).
+    brush: u32
+
+    lv: [u32; 32]
+    gym: [u32; 8]
+    foes: [Foe; 96]
+    shots: [Shot; 320]
+    slugs: [Slug; 512]
+    motes: [Mote; 2400]
+    teeth_at: [Tooth; 160]
+    whirls: [Whirl; 10]
+    spouts: [Spout; 16]
+    arcs: [Arc; 48]
+    posts: [Post; 8]
+    events: [Event; 96]
+    segs_x: [f32; 12]
+    segs_y: [f32; 12]
+    n_posts: u32
+    n_events: u32
+    n_mote: u32
+    n_slug: u32
+    n_arc: u32
+}
+
+/// One frame of input. `mx`, `my` is the stick; `ax`, `ay` a world point to aim at.
+@derive(Copy)
+pub struct Pad {
+    mx: f32
+    my: f32
+    ax: f32
+    ay: f32
+    fire: bool
+    dash: bool
+    blow: bool
+    rush: bool
+}
+
+// ---- Small helpers -------------------------------------------------------------------------------
+
+@overflow(wrap)
+pub fn World.roll(mut w: World) -> f32 {
+    let s: u32 = w.rng
+    s = s ^ (s << 13)
+    s = s ^ (s >> 17)
+    s = s ^ (s << 5)
+    w.rng = s
+    (s >> 8).to_f32() * 0.000000059604645
+}
+
+/// A random number between `a` and `b`.
+pub fn World.between(mut w: World, a: f32, b: f32) -> f32 {
+    let t = w.roll()
+    a + (b - a) * t
+}
+
+pub fn World.level(w: World, up: u64) -> f32 { w.lv[up].to_f32() }
+
+pub fn World.tell(mut w: World, kind: u32, x: f32, y: f32, a: f32, b: f32) {
+    if w.n_events < 96 {
+        w.events[w.n_events.to_u64()] = Event { kind, x, y, a, b }
+        w.n_events += 1
+    }
+}
+
+@inline
+pub fn hypot(x: f32, y: f32) -> f32 { (x * x + y * y).sqrt() }
+
+/// Shortest signed turn from angle `a` to angle `b`.
+pub fn turn_to(a: f32, b: f32) -> f32 {
+    let d = b - a
+    while d > std.f32.PI { d -= std.f32.TAU }
+    while d < -std.f32.PI { d += std.f32.TAU }
+    d
+}
+
+pub fn World.mote(mut w: World, kind: u32, x: f32, y: f32, vx: f32, vy: f32, vz: f32, life: f32, size: f32) {
+    let i = w.n_mote.to_u64()
+    w.motes[i] = Mote { kind, x, y, z: 4.0, vx, vy, vz, life, full: life, size }
+    w.n_mote = if w.n_mote + 1 >= 2400 { 0 } else { w.n_mote + 1 }
+}
+
+/// Throw `n` specks out of a point.
+pub fn World.spray(mut w: World, kind: u32, x: f32, y: f32, n: u32, speed: f32, size: f32) {
+    for _i in 0..n {
+        let a = w.between(0.0, std.f32.TAU)
+        let s = w.between(0.15, 1.0) * speed
+        let up = w.between(0.3, 1.0) * speed * 0.8
+        let z = w.between(0.45, 1.0) * size
+        let life = w.between(0.5, 1.2)
+        w.mote(kind, x, y, a.cos() * s, a.sin() * s, up, life, z)
+    }
+}
+
+pub fn World.arc(mut w: World, x0: f32, y0: f32, x1: f32, y1: f32) {
+    let i = w.n_arc.to_u64()
+    w.arcs[i] = Arc { x0, y0, x1, y1, life: 0.22 }
+    w.n_arc = if w.n_arc + 1 >= 48 { 0 } else { w.n_arc + 1 }
+}
+
+pub fn World.slug(mut w: World, s: Slug) {
+    let i = w.n_slug.to_u64()
+    w.slugs[i] = s
+    w.n_slug = if w.n_slug + 1 >= 512 { 0 } else { w.n_slug + 1 }
+}
+
+pub fn World.shoot(mut w: World, x: f32, y: f32, vx: f32, vy: f32, r: f32, harm: f32) {
+    for i in 0..MAX_SHOTS {
+        if w.shots[i].live == 0 {
+            w.shots[i] = Shot { live: 1, turned: 0, x, y, vx, vy, r, life: 7.0, harm }
+            return
+        }
+    }
+}
+
+pub fn World.whirl(mut w: World, x: f32, y: f32, r: f32, life: f32, pull: f32, side: u32) {
+    let slot: u64 = 0
+    for i in 0..MAX_WHIRLS {
+        if w.whirls[i].life < w.whirls[slot].life { slot = i }
+    }
+    w.whirls[slot] = Whirl { x, y, r, life, full: life, pull, side }
+}
+
+pub fn World.spout(mut w: World, side: u32, x: f32, y: f32, delay: f32, r: f32, harm: f32) {
+    for i in 0..MAX_SPOUTS {
+        if w.spouts[i].live == 0 {
+            w.spouts[i] = Spout { live: 1, side, x, y, t: delay, r, harm }
+            return
+        }
+    }
+}
+
+/// Knock teeth loose.
+pub fn World.teeth_out(mut w: World, x: f32, y: f32, n: u32, worth: u32) {
+    for _k in 0..n {
+        for i in 0..MAX_TEETH {
+            if w.teeth_at[i].worth == 0 {
+                let a = w.between(0.0, std.f32.TAU)
+                let s = w.between(60.0, 260.0)
+                let rot = w.between(0.0, 6.0)
+                w.teeth_at[i] = Tooth { worth, x, y, vx: a.cos() * s, vy: a.sin() * s, rot, life: 26.0 }
+                break
+            }
+        }
+    }
+}
+
+/// The nearest fighting foe within `reach`, or 96.
+pub fn World.nearest(w: World, x: f32, y: f32, reach: f32) -> u64 {
+    let best = MAX_FOES
+    let bd = reach * reach
+    for i in 0..MAX_FOES {
+        if w.foes[i].kind != 0 && w.foes[i].state != 0 {
+            let dx = w.foes[i].x - x
+            let dy = w.foes[i].y - y
+            let d = dx * dx + dy * dy
+            if d < bd {
+                bd = d
+                best = i
+            }
+        }
+    }
+    best
+}
+
+pub fn World.standing(w: World) -> u32 {
+    let n: u32 = 0
+    for i in 0..MAX_FOES {
+        if w.foes[i].kind != 0 { n += 1 }
+    }
+    n
+}
+
+pub fn World.max_hp(w: World) -> f32 {
+    let base: f32 = match w.fighter {
+        1 => 85.0
+        2 => 90.0
+        3 => 95.0
+        4 => 80.0
+        _ => 100.0
+    }
+    base + w.level(UP_CHIN) * 25.0 + w.gym[0].to_f32() * 10.0
+}
+
+pub fn World.max_tank(w: World) -> f32 { 100.0 + w.level(UP_RESERVES) * 30.0 + w.gym[2].to_f32() * 8.0 }
+
+/// The harm one slug of your stream does before criticals.
+pub fn World.punch(w: World) -> f32 {
+    1.45 * (1.0 + w.level(UP_HAYMAKER) * 0.26) * (1.0 + w.gym[1].to_f32() * 0.08)
+}
