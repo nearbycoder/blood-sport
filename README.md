@@ -22,8 +22,10 @@ A boxing match fought with liquid. You are a heart with a hose, and everything w
 | Dash | `Space` | A | Button |
 | Body blow | `E` or right-click | X | Button |
 | Blood rush | `Q` | Y | Button |
+| Pause | `Esc` | Start | Button |
+| Menus | Mouse | Left stick or d-pad, A to choose, B to go back | Tap |
 
-Stop spraying and stand in blood to refill.
+Stop spraying and stand in blood to refill. In the open gym the d-pad reaches into the panel, and walking away lets go of it.
 
 ## How it works
 
@@ -44,6 +46,7 @@ A tick takes about 2 ms on an Apple silicon laptop.
 | `web/js/engine.js` | Thin wrapper over the wasm exports |
 | `web/js/renderer.js`, `shaders.js` | WebGL 2 |
 | `web/js/game.js`, `screens.js` | The loop and the menus around it |
+| `web/js/input.js`, `hand.js` | Keyboard, mouse, touch and gamepad, and the glove that works the menus |
 | `web/js/tanks.js`, `emblems.js` | Vessels on the menus, filled with the game's own liquid |
 | `web/js/gauges.js` | The scoreboard: heart, pressure bottle, flasks |
 | `web/js/flood.js`, `boot.js` | Blood that covers the screen, and the loader that fills with it |

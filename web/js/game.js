@@ -4,6 +4,7 @@ import { Renderer } from './renderer.js'
 import { Tanks } from './tanks.js'
 import { paintMat } from './mat.js'
 import { Input } from './input.js'
+import { Hand } from './hand.js'
 import * as audio from './audio.js'
 import * as views from './screens.js'
 import { BOOT, DROP, EMBLEMS, RINGS, depth } from './emblems.js'
@@ -16,7 +17,7 @@ const STEP = 1 / 60
 const screen = $('screen'), over = $('over'), pen = over.getContext('2d')
 const WASM = new URL('../wasm/bloodsport.wasm', import.meta.url)
 
-let engine, ring, input, board, flood, tanks
+let engine, ring, input, hand, board, flood, tanks
 let mode = 'title'          // title, bout, corner, paused, over, gym
 let busy = false            // a flood is crossing the screen, so clicks wait
 let acc = 0, then = 0, freeze = 0, clock = 0, shake = 0, hype = 0.2, tally = 0, lastBeat = 0, stale = 0
@@ -135,7 +136,9 @@ function show(html, cls = '', vessels = []) {
   const spots = [...screen.querySelectorAll('canvas.glass')]
   if (vessels.length) tanks.show(vessels.map((v, i) => ({ ...v, canvas: spots[i] })))
   else tanks.hide()
-  if (input?.mode !== 'touch') screen.querySelector('[data-first]')?.focus({ preventScroll: true })
+  // In the gym the pad belongs to the fighter until the d-pad reaches for the panel.
+  if (input?.mode === 'gamepad') { if (html && mode !== 'gym') hand.home() }
+  else if (input?.mode !== 'touch') screen.querySelector('[data-first]')?.focus({ preventScroll: true })
 }
 
 const title = () => show(views.title(), 'front', [{ shape: views.WORDMARK, liquid: 'blood', glass: '#f6e8c9', level: 0.74, from: 0.2, fat: 4.5 }])
@@ -150,6 +153,7 @@ function corner() {
   const b = engine.read()
   flood.front(false)
   flood.to(0.2, 0.9, { flip: 0, colour: 'blood' })
+  settle()
   $('coach').hidden = true
   show(views.corner(b, engine.levels), 'dim', [b.offer0, b.offer1, b.offer2].map((id) => {
     const u = UPGRADES[id]
@@ -170,11 +174,17 @@ async function verdict(retired) {
   const down = flood.to(1, retired ? 0.5 : 1.1, { flip: retired ? 0 : 1, colour: won ? 'gold' : 'blood' })
   await down
   busy = false
+  settle()
   show(views.verdict({ won, retired, b, who: FIGHTERS[chosen].name, best, levels: engine.levels }), won ? 'bled gold' : 'bled')
 }
 
 let brush = 0, folded = innerWidth < 1000
-const gymPanel = () => show(views.gym(engine.levels, brush, folded), 'open')
+function gymPanel() {
+  // Folding and mopping redraw the panel; the glove stays on the button it just pressed.
+  const { do: act } = input.mode === 'gamepad' && hand.at?.closest('.gym') ? hand.at.dataset : {}
+  show(views.gym(engine.levels, brush, folded), 'open')
+  if (act) hand.grab(screen.querySelector(`[data-do="${act}"]`))
+}
 
 const acts = {
   title: () => cut(() => { bank(); return attract() }),
@@ -250,7 +260,7 @@ screen.addEventListener('click', (e) => {
   if (!['pick', 'drill', 'choose', 'sign', 'lv'].includes(el.dataset.do)) audio.play('click')
   acts[el.dataset.do](Number(el.dataset.n), el)
   // In the gym the keys belong to the fighter, not to the button just clicked.
-  if (mode === 'gym') document.activeElement?.blur()
+  if (mode === 'gym' && input.mode !== 'gamepad') document.activeElement?.blur()
 })
 screen.addEventListener('input', (e) => { const k = e.target.dataset.k; if (k) { save.set[k] = Number(e.target.value); e.target.style.setProperty('--v', e.target.value); apply(); keep() } })
 
@@ -266,6 +276,64 @@ screen.addEventListener('pointermove', (e) => {
 })
 const hum = (e) => { const el = e.target.closest?.('.wet, .pick, .btn, .kit button'); if (el && el !== hum.last) audio.play('glug'); hum.last = el }
 screen.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') hum(e) })
+
+// ---- Gamepad ---------------------------------------------------------------------------------------
+
+const START = 9, A = 0, B = 1, Y = 3
+let turn = null, deaf = 0, polled = 0
+// A screen that arrives mid-fight ignores the buttons for a moment, so a dash never picks a card.
+const settle = () => { deaf = performance.now() + 450 }
+
+function hands(now) {
+  requestAnimationFrame(hands)
+  const dt = Math.min((now - (polled || now)) / 1000, 0.1)
+  polled = now
+  input.poll(now)
+  if (input.hits.length) audio.wake()
+  if (input.mode === 'gamepad') input.live() ? padPlay(now) : padMenu(now)
+  else turn = null
+  hand.tick(dt, input.mode === 'gamepad')
+}
+
+// One step when a direction is pushed, then a steady run while it is held.
+function steer(now, way, step) {
+  if (!way) turn = null
+  else if (turn?.way !== way) { turn = { way, at: now + 380 }; step(way) }
+  else if (now > turn.at) { turn.at = now + 130; step(way) }
+}
+
+function padPlay(now) {
+  let hits = input.hits
+  if (hits.includes(START)) return pause()
+  // The gym panel takes the d-pad, and A while the glove is on it. Walking off lets go.
+  if (mode === 'gym') {
+    if (hand.at && (hits.includes(B) || Math.hypot(...input.gp.axes.slice(0, 2)) > 0.5)) hand.drop()
+    if (hand.at && hits.includes(A)) { hits = hits.filter((b) => b !== A); hand.press() }
+    if (mode !== 'gym' || busy) return
+    steer(now, input.heading(false), (way) => { if (hand.move(way)) audio.play('glug') })
+  }
+  for (const b of hits) input.press(b)
+}
+
+function padMenu(now) {
+  const way = input.heading(), hit = (b) => input.hits.includes(b)
+  // Whatever is held while the screen changes has to be let go before it counts.
+  if (busy || now < deaf) { turn = way && { way, at: Infinity }; return }
+  if (hit(A) || hit(START) && mode === 'title' && screen.className === 'front') {
+    if (hand.at?.closest('.bench')) audio.play('deny')
+    else hand.press()
+  } else if (hit(B) || hit(START) && mode === 'paused') screen.querySelector('[data-do="resume"], .back, .count [data-do="title"]')?.click()
+  else if (hit(Y) && mode === 'corner') acts.reroll()
+  else steer(now, way, (way) => {
+    const side = way === 'left' ? 4 : way === 'right' ? 1 : 0
+    if (side && screen.querySelector('.stable')) { acts.choose((chosen + side) % 5); return void hand.home() }
+    if (!hand.move(way)) return
+    audio.play('glug')
+    // The liquid in a card sloshes when the glove lands on it.
+    const card = [...screen.querySelectorAll('.pick')].indexOf(hand.at)
+    if (card >= 0) tanks.stir(card, 0.5, 0.6, side === 4 ? -700 : 700, -300, true)
+  })
+}
 
 function apply() {
   audio.levels(save.set.music, save.set.sfx)
@@ -338,8 +406,8 @@ function lessons() {
       [() => t() ? 'Left thumb to move' : g() ? 'Left stick to move' : 'W A S D to move', (p) => Math.hypot(p.mx, p.my) > 0.3, 0.5],
       [() => t() ? 'Right thumb to aim and spray' : g() ? 'Right stick to aim and spray' : 'Hold the mouse button to spray', (p) => p.keys & 1, 0.9],
       [() => 'Low on pressure? Stop spraying and stand in blood', (p, b) => !(p.keys & 1) && b.tank < b.maxTank * 0.98, 1.6],
-      [() => t() ? 'Tap Dash to slip through trouble' : g() ? 'A to dash through trouble' : 'Space to dash through trouble', (p) => p.keys & 2, 0],
-      [() => t() ? 'Tap Body blow when they crowd you' : g() ? 'X for a body blow when they crowd you' : 'E for a body blow when they crowd you', (p) => p.keys & 4, 0],
+      [() => t() ? 'Tap Dash to slip through trouble' : g() ? `${input.face[0]} to dash through trouble` : 'Space to dash through trouble', (p) => p.keys & 2, 0],
+      [() => t() ? 'Tap Body blow when they crowd you' : g() ? `${input.face[2]} for a body blow when they crowd you` : 'E for a body blow when they crowd you', (p) => p.keys & 4, 0],
     ],
   }
 }
@@ -441,7 +509,6 @@ function tick() {
   }
   if (playing) teach(pad)
   if (mode === 'bout' && board.phase === PHASE.DOWN && board.clock > 1.7) verdict(false)
-  if (playing && input.start) pause()
 }
 
 function frame(now) {
@@ -538,6 +605,11 @@ export function fail(why) {
 export async function load(theFlood, progress) {
   flood = theFlood
   progress(0.12)
+  input = new Input($('ring'), (x, y) => ring.toWorld(x, y))
+  input.live = () => (mode === 'bout' || mode === 'gym') && !(busy && flood.level >= 1)
+  input.lost = () => { if (input.mode === 'gamepad') pause() }
+  hand = new Hand(screen, $('glove'))
+  requestAnimationFrame(hands)
   const [e, t] = await Promise.all([loadEngine(WASM), Tanks.open(WASM), document.fonts.load('400 100px "League Gothic"'), document.fonts.load('700 20px "Zilla Slab"')])
   engine = e; tanks = t
   progress(0.45); await beat()
@@ -547,8 +619,6 @@ export async function load(theFlood, progress) {
   $('hud').innerHTML = views.hud()
   vessels()
   document.documentElement.style.setProperty('--tone', `url(${halftone()})`)
-  input = new Input($('ring'), (x, y) => ring.toWorld(x, y))
-  input.live = () => (mode === 'bout' || mode === 'gym') && !(busy && flood.level >= 1)
   for (const [id, key] of [['m-dash', 2], ['m-blow', 4], ['m-rush', 8]]) $(id).addEventListener('pointerdown', (e) => { e.stopPropagation(); input.tap(key) })
   board = engine.read()
   fit()
@@ -562,7 +632,7 @@ export function begin() {
   if (location.hash === '#gym') openGym()
   else title()
   requestAnimationFrame(frame)
-  window.__sport = { engine, ring, acts, flood, get tanks() { return tanks }, get mode() { return mode }, get busy() { return busy }, get board() { return board }, input }
+  window.__sport = { engine, ring, acts, flood, get tanks() { return tanks }, get mode() { return mode }, get busy() { return busy }, get board() { return board }, input, hand }
 }
 
 // Printer's dots that swell toward the bottom. Used as a mask over every printed surface.

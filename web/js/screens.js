@@ -10,6 +10,12 @@ const tooth = vial(TOOTH, 0, { glass: '#fff6e2', cls: 'tooth' })
 export const purse = (n) => `<span class="purse">${tooth}${n}</span>`
 const drops = (n, max, fresh = 0) => `<span class="drops" role="img" aria-label="Level ${n + fresh} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : i < n + fresh ? 'new' : ''}"></i>`).join('')}</span>`
 
+// Words and buttons that differ between the keyboard and a gamepad. The page shows whichever is in use.
+const swap = (keys, pad) => `<i class="forkeys">${keys}</i><i class="forpad">${pad}</i>`
+const face = (b) => `<i data-b="${b}"></i>`
+const key = (name, b) => `<kbd>${swap(name, face(b))}</kbd>`
+const padkey = (b) => `<kbd class="forpad">${face(b)}</kbd>`
+
 // The title, as a pair of words that can be filled.
 export const WORDMARK = {
   w: 200, h: 158,
@@ -44,10 +50,10 @@ export function fighters(n) {
       <div class="perk">${START[n] === null ? vial(DROP, 0.7) : vial(EMBLEMS[START[n]], 0.7, look(START[n]))}<p><b>${f.liquid}</b>${START[n] === null ? 'Balanced. Learns everything in the ring.' : `${f.perk}.`}</p></div>
       ${own ? '<button class="btn big" data-do="fight" data-first>Ring the bell</button>' : `<button class="btn big gold" data-do="sign" data-first ${short > 0 ? 'disabled' : ''}>${short > 0 ? `${short} teeth short` : 'Sign'} ${tooth}${f.cost}</button>`}</div>
     <div class="bench" role="group" aria-label="Fighters">${FIGHTERS.map((o, i) => `<button data-do="choose" data-n="${i}" aria-pressed="${i === n}" style="${paint(STABLE[i])}">${vial(HEARTY, save.owned[i] ? 0.72 : 0, STABLE[i])}<span>${o.name}</span>${save.owned[i] ? '' : `<em>${tooth}${o.cost}</em>`}</button>`).join('')}</div>
-    <header><button class="back" data-do="title">Back</button>${purse(save.teeth)}</header></section>`
+    <header><button class="back" data-do="title">Back ${padkey(1)}</button>${purse(save.teeth)}</header></section>`
 }
 
-export const train = () => `<section class="lockers print" style="--ground:#1d3f7d;--dots:#12295a;--type:#f6e8c9"><header><button class="back" data-do="title" data-first>Back</button>${purse(save.teeth)}</header>
+export const train = () => `<section class="lockers print" style="--ground:#1d3f7d;--dots:#12295a;--type:#f6e8c9"><header><button class="back" data-do="title" data-first>Back ${padkey(1)}</button>${purse(save.teeth)}</header>
   <div class="head"><h2>Train</h2><p>Knock teeth out, trade them in. What you build here stays for every bout after.</p></div>
   <div class="kit">${TRAINING.map((t, i) => {
     const l = save.training[i], done = l >= t.max, cost = t.cost(l)
@@ -55,20 +61,20 @@ export const train = () => `<section class="lockers print" style="--ground:#1d3f
   }).join('')}</div></section>`
 
 const TIPS = [
-  [EMBLEMS[1], 'Spray', '<kbd>W A S D</kbd> to move. Hold the mouse button to spray. The stream shoves, hurts and carries whatever is in your blood.'],
+  [EMBLEMS[1], 'Spray', `${swap('<kbd>W A S D</kbd> to move. Hold the mouse button to spray.', 'Left stick moves. Right stick aims and sprays.')} The stream shoves, hurts and carries whatever is in your blood.`],
   [EMBLEMS[2], 'Refill', 'Stop spraying and stand in blood. You soak it up and your pressure comes back fast.'],
-  [BOOT, 'Dash', '<kbd>Space</kbd> Nothing can hit you mid-dash.'],
-  [RINGS, 'Body blow', '<kbd>E</kbd> or right-click. Throws foes back and turns their shots around.'],
+  [BOOT, 'Dash', `${key('Space', 0)} Nothing can hit you mid-dash.`],
+  [RINGS, 'Body blow', `${key('E', 2)} ${swap('or right-click. Throws', 'Throws')} foes back and turns their shots around.`],
   [EMBLEMS[20], 'Use the ring', 'Foes thrown into ropes, posts or each other get hurt. Washed-back shots count as yours.'],
-  [EMBLEMS[22], 'Blood rush', '<kbd>Q</kbd> when it fills. A few seconds of bottomless, heavier spray.'],
+  [EMBLEMS[22], 'Blood rush', `${key('Q', 3)} when it fills. A few seconds of bottomless, heavier spray.`],
 ]
-export const how = () => `<section class="lockers print" style="--ground:#b9131d;--dots:#8a0b14;--type:#f6e8c9"><header><button class="back" data-do="title" data-first>Back</button></header><div class="head"><h2>How to fight</h2><p>On a phone, the left thumb moves and the right thumb sprays. On a gamepad it is the sticks, with A, X and Y for the moves.</p></div>
+export const how = () => `<section class="lockers print" style="--ground:#b9131d;--dots:#8a0b14;--type:#f6e8c9"><header><button class="back" data-do="title" data-first>Back ${padkey(1)}</button></header><div class="head"><h2>How to fight</h2><p>${swap('On a phone, the left thumb moves and the right thumb sprays. A gamepad runs everything, menus too.', 'Start calls time. The left stick or the d-pad gets you around every menu.')}</p></div>
   <div class="tips">${TIPS.map(([e, name, text]) => `<div>${vial(e, 0.66)}<h3>${name}</h3><p>${text}</p></div>`).join('')}</div></section>`
 
 const seg = (name, all, now) => `<div class="seg" role="group">${all.map(([v, l]) => `<button data-do="set" data-k="${name}" data-v="${v}" aria-pressed="${String(v) === String(now)}">${l}</button>`).join('')}</div>`
 export const options = () => `<div class="opts"><label for="o-m">Music</label><input id="o-m" type="range" min="0" max="1" step="0.05" value="${save.set.music}" style="--v:${save.set.music}" data-k="music"><label for="o-s">Sound</label><input id="o-s" type="range" min="0" max="1" step="0.05" value="${save.set.sfx}" style="--v:${save.set.sfx}" data-k="sfx">
   <span>Shake</span>${seg('shake', [[0, 'Off'], [0.5, 'Some'], [1, 'Full']], save.set.shake)}<span>Flashes</span>${seg('flash', [[true, 'On'], [false, 'Off']], save.set.flash)}<span>Liquid</span>${seg('liquid', Object.keys(TINTS).map((k) => [k, k]), save.set.liquid)}</div>`
-export const settings = () => `<section class="lockers print" style="--ground:#1d3f7d;--dots:#12295a;--type:#f6e8c9"><header><button class="back" data-do="title" data-first>Back</button></header><div class="setup"><div><div class="head"><h2>Settings</h2></div>${options()}</div>${glass()}</div></section>`
+export const settings = () => `<section class="lockers print" style="--ground:#1d3f7d;--dots:#12295a;--type:#f6e8c9"><header><button class="back" data-do="title" data-first>Back ${padkey(1)}</button></header><div class="setup"><div><div class="head"><h2>Settings</h2></div>${options()}</div>${glass()}</div></section>`
 
 // Everything learned so far, each as full as it is trained.
 export const build = (levels, named = false) => {
@@ -88,7 +94,7 @@ export function corner(b, levels) {
     return `<button class="pick print ${u.kind}" style="${paint(look(id))};--len:${Math.max(...u.name.split(' ').map((w) => w.length))}" data-do="pick" data-n="${i}"><header><span>${u.kind}</span>${drops(l, UP_MAX[id], 1)}</header>${glass()}<h3>${u.name}</h3><p>${u.line(l + 1)}</p><kbd>${i + 1}</kbd></button>`
   }).join('')
   return `<section class="corner"><header><h2>${champ ? 'And still standing' : `Round ${b.round} is yours`}</h2><p>${champ ? 'You took the belt. Every round from here is a title defence.' : b.picks > 1 ? `Main event bonus. Pick ${b.picks}.` : 'Pick one.'}</p></header>
-    <div class="trio">${cards}</div><footer>${build(levels)}<span>${champ ? '<button class="btn plain" data-do="towel">Retire as champion</button>' : ''}<button class="btn plain" data-do="reroll" ${b.rerolls ? '' : 'disabled'}>Redraw (${b.rerolls})</button>${purse(b.teeth)}</span></footer></section>`
+    <div class="trio">${cards}</div><footer>${build(levels)}<span>${champ ? '<button class="btn plain" data-do="towel">Retire as champion</button>' : ''}<button class="btn plain" data-do="reroll" ${b.rerolls ? '' : 'disabled'}>Redraw (${b.rerolls}) ${padkey(3)}</button>${purse(b.teeth)}</span></footer></section>`
 }
 
 export function verdict({ won, retired, b, who, best, levels }) {
@@ -101,7 +107,7 @@ export function verdict({ won, retired, b, who, best, levels }) {
 
 export const gym = (levels, brush, folded) => `<section class="gym ${folded ? 'folded' : ''}"><header><h2>Open gym</h2><button data-do="fold">${folded ? 'Open' : 'Fold'}</button></header>
   <div class="taps" role="group" aria-label="Liquid">${[['Blood', 'blood'], ['Acid', 'acid'], ['Frost', 'frost'], ['Fire', 'fire']].map(([l, q], i) => `<button data-do="brush" data-n="${i}" aria-pressed="${i === brush}">${vial(DROP, 0.7, { liquid: q })}${l}</button>`).join('')}</div>
-  <h3>Moves</h3><p>Click to add a level. A full one empties.</p><div class="rack">${UPGRADES.map((u, i) => `<button data-do="lv" data-n="${i}" title="${u.name}" aria-label="${u.name}, level ${levels[i]} of ${UP_MAX[i]}" style="${paint(look(i))}">${vial(EMBLEMS[i], depth(levels[i], UP_MAX[i]), look(i))}</button>`).join('')}</div><output id="told">&nbsp;</output>
+  <h3>Moves</h3><p>${swap('Click', `D-pad to reach in, then press ${face(0)}`)} to add a level. A full one empties.</p><div class="rack">${UPGRADES.map((u, i) => `<button data-do="lv" data-n="${i}" title="${u.name}" aria-label="${u.name}, level ${levels[i]} of ${UP_MAX[i]}" style="${paint(look(i))}">${vial(EMBLEMS[i], depth(levels[i], UP_MAX[i]), look(i))}</button>`).join('')}</div><output id="told">&nbsp;</output>
   <h3>Send one in</h3><div class="sends">${[1, 2, 3, 4, 5, 6, 7, 9].map((k) => `<button data-do="invite" data-n="${k}">${FOES[k].name}</button>`).join('')}${Object.keys(BOSSES).map((k) => `<button class="main" data-do="invite" data-n="${k}">${BOSSES[k].name.replace('The ', '')}</button>`).join('')}</div>
   <div class="acts"><button class="btn plain" data-do="mop">Mop up</button><button class="btn" data-do="title">Leave</button></div></section>`
 
@@ -110,6 +116,6 @@ export const fail = (why) => `<section class="time"><div><h2>No contest</h2><p>$
 // The scoreboard under the ring. gauges.js fills the canvases.
 export const hud = () => `<div class="life" id="life"><i class="pipe"></i><canvas></canvas><b id="hp-n">100</b></div>
   <div class="tube" id="tank"><i class="pipe"></i><canvas></canvas><b id="tank-n">100</b></div>
-  <div class="caps">${[['dash', 'Space', 'Dash'], ['blow', 'E', 'Body blow'], ['rush', 'Q', 'Blood rush']].map(([k, key, name]) => `<button class="cap ${k}" id="m-${k}" tabindex="-1" aria-label="${name}"><i class="pipe"></i><canvas></canvas><span><kbd>${key}</kbd></span></button>`).join('')}</div>
+  <div class="caps">${[['dash', 'Space', 'Dash', 0], ['blow', 'E', 'Body blow', 2], ['rush', 'Q', 'Blood rush', 3]].map(([k, on, name, b]) => `<button class="cap ${k}" id="m-${k}" tabindex="-1" aria-label="${name}"><i class="pipe"></i><canvas></canvas><span>${key(on, b)}</span></button>`).join('')}</div>
   <div class="combo" id="combo"></div>
   <div class="tally"><strong id="score">0</strong><p><span id="round"></span><span class="purse">${tooth}<span id="teeth">0</span></span></p></div>`

@@ -14,17 +14,17 @@ body { background: var(--hall); color: var(--bone); font: 500 17px/1.5 var(--tex
 h1, h2, h3 { font: 400 1em/0.92 var(--poster); text-transform: uppercase; text-wrap: balance; }
 button, a { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; text-align: inherit; }
-:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+:focus-visible, .pad :focus { outline: 3px solid var(--gold); outline-offset: 3px; }
 /* Every button is a small vessel: hover and it fills. */
 .btn {
   position: relative; isolation: isolate; overflow: hidden; display: inline-block; padding: 0.34em 0.8em 0.26em; background: var(--red); color: var(--bone); text-decoration: none; text-align: center;
   font: 400 30px/1 var(--poster); text-transform: uppercase; letter-spacing: 0.02em; border: 3px solid var(--ink); border-radius: 0.5em; box-shadow: 0 4px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s, color 0.2s;
 }
 .btn::before { content: ""; position: absolute; z-index: -1; inset: -2px -120px -2px 0; background: var(--fill, var(--deep)); mask: var(--wave) 0 0/120px 400px repeat-x; transform: translateY(105%); transition: transform 0.4s cubic-bezier(0.3, 0.9, 0.4, 1); }
-.btn:hover::before, .btn:focus-visible::before { transform: translateY(-8px); animation: roll 1.3s linear infinite; }
+.btn:hover::before, .btn:focus-visible::before, .pad .btn:focus::before { transform: translateY(-8px); animation: roll 1.3s linear infinite; }
 @keyframes roll { to { margin-left: -120px; } }
 .btn:active { transform: translateY(4px); box-shadow: 0 0 0 var(--ink); }
-.btn.plain { background: var(--bone); color: var(--ink); --fill: var(--red); } .btn.plain:hover, .btn.plain:focus-visible { color: var(--bone); }
+.btn.plain { background: var(--bone); color: var(--ink); --fill: var(--red); } .btn.plain:hover, .btn.plain:focus-visible, .pad .btn.plain:focus { color: var(--bone); }
 .btn.gold { background: var(--gold); color: var(--ink); --fill: #f8d05a; }
 .btn.big { font-size: clamp(30px, 6.4vh, 56px); }
 .btn[disabled] { opacity: 0.45; pointer-events: none; }
