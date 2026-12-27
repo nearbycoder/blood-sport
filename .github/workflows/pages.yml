@@ -10,7 +10,7 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 env:
-  BLOOD_VERSION: 0.0.19
+  BLOOD_VERSION: 0.0.24
   BLOOD_CPU: generic
 jobs:
   build:

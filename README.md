@@ -29,7 +29,7 @@ Stop spraying and stand in blood to refill. In the open gym the d-pad reaches in
 
 ## How it works
 
-The engine is written in [Blood](https://github.com/anomalyco/blood) and compiles to one 99 KB WebAssembly file with no imports. It has no allocator traffic while running: the page allocates one `World` and one `Fluid` and lends them to every call.
+The engine is written in [Blood](https://github.com/anomalyco/blood) and compiles to one 98 KB WebAssembly file with no imports. It has no allocator traffic while running: the page allocates one `World` and one `Fluid` and lends them to every call.
 
 Each tick, 60 times a second:
 
@@ -59,7 +59,7 @@ A tick takes about 2 ms on an Apple silicon laptop.
 
 There is no bundler and nothing to install from npm. To play locally, serve `web/` with any static server. The wasm is checked in.
 
-To rebuild the engine you need [Blood 0.0.19](https://github.com/anomalyco/blood#install) and `wasm-ld` (`brew install lld`). On Linux, install Clang 19 or newer with it: `apt install clang-20 lld-20`.
+To rebuild the engine you need [Blood 0.0.24](https://github.com/anomalyco/blood#install) and `wasm-ld` (`brew install lld`). On Linux, install Clang 19 or newer with it: `apt install clang-20 lld-20`.
 
 ```sh
 scripts/build.sh            # check, test and build web/wasm/bloodsport.wasm
