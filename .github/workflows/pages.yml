@@ -10,7 +10,8 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 env:
-  BLOOD_VERSION: 0.0.24
+  BLOOD_VERSION: 0.0.28
+  BLOOD_INSTALL_SHA256: 29e42b571c5a519500dd65a94a285d20ade25f9a953f78c935f139309b526251
   BLOOD_CPU: generic
 jobs:
   build:
@@ -33,6 +34,7 @@ jobs:
         run: |
           [ -x ~/.blood/bin/blood ] && exit 0
           curl -fsSL -o /tmp/install.sh "https://github.com/anomalyco/blood/raw/v$BLOOD_VERSION/tools/install/install.sh"
+          echo "$BLOOD_INSTALL_SHA256  /tmp/install.sh" | sha256sum -c -
           sh /tmp/install.sh --version "$BLOOD_VERSION"
       - name: Check, test and build the engine
         run: scripts/build.sh

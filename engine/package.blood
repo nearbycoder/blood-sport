@@ -7,5 +7,5 @@ Package {
     caps: []
     test_caps: []
     ffi: Ffi { symbols: ["bs_*"] }
-    toolchain: "0.0.24"
+    toolchain: "0.0.28"
 }
